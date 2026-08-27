@@ -1303,7 +1303,15 @@ When Kimi reports the Kimi Code share of the monthly **Total usage** pool, the p
 - Empty or unrecognized limits never invent a 0% window. They show a "Coding Plan usage: Unavailable" row that points to the Usage Dashboard. A mixed response keeps the windows it recognizes and adds "Additional quota: Unavailable".
 - Unknown string limit types are skipped. Malformed entries and unsupported envelopes fail with Usage Dashboard guidance.
 
-### xKiro daily free tokens
+Upstream's independent **WidgetKit** provider-widget configuration has no Windows analogue in this repository. Win-CodexBar has no WidgetKit extension; provider cards and tray entries are already independent Windows/Tauri surfaces.
+## Token-based providers (summary endpoints)
+
+### OrcaRouter
+
+- Provider id: `orcarouter` (aliases `orca`, `orca-router`). Base: `https://api.orcarouter.ai/v1`.
+- Auth: Bearer API key — Settings → Providers, token accounts, or the `ORCAROUTER_API_KEY` environment variable.
+- Reports **workspace-level** usage/subscription summaries only: `GET /v1/dashboard/billing/usage` (`total_usage`) and `GET /v1/dashboard/billing/subscription` (`has_payment_method`, `soft_limit_usd`, `hard_limit_usd`, `system_hard_limit_usd`, `access_until`). Never label these as per-key spend.
+- Missing/null summary fields surface as unknown — never as fabricated zeroes. Historical billing is not implemented (endpoints are summary-only).
 
 xKiro reads `GET https://api.xkiro.com/v1/usage` with `XKIRO_API_KEY`, or the key saved in Settings, as a bearer token.
 

@@ -15,12 +15,27 @@ import UpdateBanner from "../components/UpdateBanner";
 import ProviderGrid from "../components/ProviderGrid";
 import PanelResizeHandle from "../components/PanelResizeHandle";
 import AgentSessions from "../components/AgentSessions";
-import { accentSelectionStyle } from "../lib/menuSelection";
-import { filterUsageSpendSummaryForOverview } from "../lib/usageSpendSharing";
-import { expandOverviewAccountRows, type OverviewEntry } from "../lib/overviewAccountRows";
-import { useCodexAccountsState } from "../hooks/useCodexAccountsState";
-import { useClaudeTokenOverviewAccounts } from "../hooks/useClaudeTokenOverviewAccounts";
-import { useClaudeSwapOverviewAccounts } from "../hooks/useClaudeSwapOverviewAccounts";
+import { hasSuccessfulClaudeCliQuota } from "../lib/claudeAccountActions";
+
+/** Provider IDs that have a dashboard URL in the backend */
+const HAS_DASHBOARD = new Set([
+  "abacus", "alibaba", "alibabatokenplan", "amp", "augment",
+  "azureopenai", "bedrock", "claude", "codex", "codebuff",
+  "aiand", "commandcode", "copilot", "crof", "crossmodel", "cursor", "deepgram", "deepinfra", "deepseek", "zenmux", "clinepass", "longcat", "neuralwatt", "zoommate",
+  "doubao", "elevenlabs", "factory", "gemini", "grok", "groq",
+  "infini", "jetbrains", "kilo", "kimi", "kimik2", "kiro", "manus",
+  "mimo", "minimax", "mistral", "nanogpt", "notion", "ollama", "openaiapi",
+  "opencode", "opencodego", "openrouter", "orcarouter", "perplexity", "qoder", "codebuddy", "sakana", "stepfun",
+  "t3chat", "venice", "vertexai", "warp", "windsurf",
+  "xai", "zai", "fireworks", "meta",
+]);
+/** Provider IDs that have a status page URL in the backend */
+const HAS_STATUS_PAGE = new Set([
+  "alibabatokenplan", "amp", "augment", "azureopenai", "bedrock",
+  "claude", "codex", "copilot", "deepgram", "deepinfra", "deepseek", "zenmux", "clinepass", "longcat", "neuralwatt", "zoommate", "elevenlabs",
+  "gemini", "grok", "groq", "kiro", "mistral", "openaiapi",
+  "openrouter", "vertexai", "windsurf", "xai",
+]);
 
 /**
  * Tray popover surface — two modes like macOS CodexBar:

@@ -282,15 +282,22 @@ impl TokenAccountSupport {
                 )
                 .with_cookie_name("kimi-auth")
             }),
-            ProviderId::Doubao => Some(Self::api_key(
-                "Ark API keys",
-                "ARK_API_KEY",
-                "Store labeled Volcengine Ark API keys.",
-                "Ark API key",
-            )),
-            ProviderId::OpenCodeGo => Some(Self {
-                injection: TokenInjection::EnvironmentOrCookie {
-                    key: "OPENCODE_API_KEY".to_string(),
+            ProviderId::OrcaRouter => Some(TokenAccountSupport {
+                title: "API keys",
+                subtitle: "Store multiple OrcaRouter API keys.",
+                placeholder: "ORCAROUTER_API_KEY from orcarouter.ai",
+                injection: TokenInjection::Environment {
+                    key: "ORCAROUTER_API_KEY".to_string(),
+                },
+                requires_manual_cookie_source: false,
+                cookie_name: None,
+            }),
+            ProviderId::Copilot => Some(TokenAccountSupport {
+                title: "GitHub accounts",
+                subtitle: "Store GitHub OAuth tokens for Copilot plan usage.",
+                placeholder: "Sign in with GitHub or paste a GitHub OAuth token...",
+                injection: TokenInjection::Environment {
+                    key: "GITHUB_TOKEN".to_string(),
                 },
                 ..Self::api_key(
                     "API keys or sessions",

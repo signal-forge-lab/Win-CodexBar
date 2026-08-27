@@ -345,12 +345,8 @@ codexbar config enable -p cursor
 codexbar config disable cursor --json
 codexbar config set-source --provider codex --source cli
 printf '%s' $env:OPENROUTER_API_KEY | codexbar config set-api-key -p openrouter --stdin
-Get-Clipboard | codexbar config set-cookie -p cursor --stdin
-codexbar config clear-credential -p cursor --cookie --json
-codexbar config claude-code-credentials status --json
-codexbar config login --provider copilot
-codexbar config preferences export --file C:\temp\codexbar-preferences.json
-codexbar config preferences import --file C:\temp\codexbar-preferences.json
+printf '%s' $env:ORCAROUTER_API_KEY | codexbar config set-api-key -p orcarouter --stdin
+codexbar usage -p orcarouter --json --pretty   # workspace usage/limit summary
 codexbar config validate
 ```
 
