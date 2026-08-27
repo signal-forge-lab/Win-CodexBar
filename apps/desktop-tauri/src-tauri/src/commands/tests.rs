@@ -291,6 +291,11 @@ fn provider_cookie_source_lookup_roundtrips_known_providers() {
         provider_cookie_source_lookup(&s, "codex").as_deref(),
         Some("cli-config")
     );
+    super::provider_cookie_source_set(&mut s, "orcarouter", "manual".to_string()).unwrap();
+    assert_eq!(
+        provider_cookie_source_lookup(&s, "orcarouter").as_deref(),
+        Some("manual")
+    );
     assert!(provider_cookie_source_lookup(&s, "unknown-provider").is_none());
 }
 
@@ -378,7 +383,389 @@ fn provider_cookie_source_set_rejects_unknown_provider() {
 }
 
 #[test]
-fn provider_dashboard_url_uses_selected_regional_console() {
+fn fetch_context_defaults_to_manual_cookies_without_browser_import() {
+    let settings = Settings::default();
+    let cookies = ManualCookies::default();
+    let api_keys = ApiKeys::default();
+    let token_accounts = HashMap::new();
+
+    let ctx = super::build_fetch_context(
+        ProviderId::Cursor,
+        &settings,
+        &cookies,
+        &api_keys,
+        &token_accounts,
+    );
+
+    // Cursor does not support Cli; empty manual cookie remaps to Web (browser attempt).
+    assert_eq!(ctx.source_mode, SourceMode::Web);
+}
+
+#[test]
+fn fetch_context_cursor_cookie_off_stays_cli() {
+    let mut settings = Settings::default();
+    settings.set_cookie_source(ProviderId::Cursor, "off");
+    let cookies = ManualCookies::default();
+    let api_keys = ApiKeys::default();
+    let token_accounts = HashMap::new();
+
+    let ctx = super::build_fetch_context(
+        ProviderId::Cursor,
+        &settings,
+        &cookies,
+        &api_keys,
+        &token_accounts,
+    );
+
+    // Explicit cookie-off keeps Cli (no browser scrape).
+    assert_eq!(ctx.source_mode, SourceMode::Cli);
+    assert!(ctx.manual_cookie_header.is_none());
+}
+
+#[test]
+fn fetch_context_grok_cookie_off_preserves_auto_oauth() {
+    let mut settings = Settings::default();
+    settings.set_cookie_source(ProviderId::Grok, "off");
+    settings.set_usage_source(ProviderId::Grok, "auto");
+    let ctx = super::build_fetch_context(
+        ProviderId::Grok,
+        &settings,
+        &ManualCookies::default(),
+        &ApiKeys::default(),
+        &HashMap::new(),
+    );
+
+    assert_eq!(ctx.source_mode, SourceMode::OAuth);
+    assert!(ctx.manual_cookie_header.is_none());
+}
+
+#[test]
+fn fetch_context_grok_cookie_off_preserves_explicit_oauth() {
+    let mut settings = Settings::default();
+    settings.set_cookie_source(ProviderId::Grok, "off");
+    settings.set_usage_source(ProviderId::Grok, "oauth");
+    let ctx = super::build_fetch_context(
+        ProviderId::Grok,
+        &settings,
+        &ManualCookies::default(),
+        &ApiKeys::default(),
+        &HashMap::new(),
+    );
+
+    assert_eq!(ctx.source_mode, SourceMode::OAuth);
+    assert!(ctx.manual_cookie_header.is_none());
+}
+
+#[test]
+fn fetch_context_grok_cookie_off_keeps_explicit_cli() {
+    let mut settings = Settings::default();
+    settings.set_cookie_source(ProviderId::Grok, "off");
+    settings.set_usage_source(ProviderId::Grok, "cli");
+    let ctx = super::build_fetch_context(
+        ProviderId::Grok,
+        &settings,
+        &ManualCookies::default(),
+        &ApiKeys::default(),
+        &HashMap::new(),
+    );
+
+    assert_eq!(ctx.source_mode, SourceMode::Cli);
+    assert!(ctx.manual_cookie_header.is_none());
+}
+
+#[test]
+fn fetch_context_grok_empty_manual_preserves_auto_without_browser_import() {
+    let mut settings = Settings::default();
+    settings.set_cookie_source(ProviderId::Grok, "manual");
+    settings.set_usage_source(ProviderId::Grok, "auto");
+    let ctx = super::build_fetch_context(
+        ProviderId::Grok,
+        &settings,
+        &ManualCookies::default(),
+        &ApiKeys::default(),
+        &HashMap::new(),
+    );
+
+    assert_eq!(ctx.source_mode, SourceMode::Auto);
+    assert!(ctx.manual_cookie_header.is_none());
+}
+
+#[test]
+fn fetch_context_grok_manual_cookie_keeps_auto_for_switched_login() {
+    let mut settings = Settings::default();
+    settings.set_cookie_source(ProviderId::Grok, "manual");
+    settings.set_usage_source(ProviderId::Grok, "auto");
+    let mut cookies = ManualCookies::default();
+    cookies.set("grok", "sso=other-account");
+    let ctx = super::build_fetch_context(
+        ProviderId::Grok,
+        &settings,
+        &cookies,
+        &ApiKeys::default(),
+        &HashMap::new(),
+    );
+
+    assert_eq!(ctx.source_mode, SourceMode::Auto);
+    assert_eq!(
+        ctx.manual_cookie_header.as_deref(),
+        Some("sso=other-account")
+    );
+}
+
+#[test]
+fn fetch_context_grok_explicit_web_still_uses_manual_cookie() {
+    let mut settings = Settings::default();
+    settings.set_cookie_source(ProviderId::Grok, "manual");
+    settings.set_usage_source(ProviderId::Grok, "web");
+    let mut cookies = ManualCookies::default();
+    cookies.set("grok", "sso=browser-account");
+    let ctx = super::build_fetch_context(
+        ProviderId::Grok,
+        &settings,
+        &cookies,
+        &ApiKeys::default(),
+        &HashMap::new(),
+    );
+
+    assert_eq!(ctx.source_mode, SourceMode::Web);
+    assert_eq!(
+        ctx.manual_cookie_header.as_deref(),
+        Some("sso=browser-account")
+    );
+}
+
+#[test]
+fn fetch_context_opencode_empty_manual_remaps_to_web() {
+    let settings = Settings::default();
+    let cookies = ManualCookies::default();
+    let api_keys = ApiKeys::default();
+    let token_accounts = HashMap::new();
+
+    let ctx = super::build_fetch_context(
+        ProviderId::OpenCode,
+        &settings,
+        &cookies,
+        &api_keys,
+        &token_accounts,
+    );
+
+    assert_eq!(ctx.source_mode, SourceMode::Web);
+}
+
+#[test]
+fn fetch_context_codex_manual_cookie_never_forces_unsupported_web() {
+    // Default cookie source is "manual". Pasting a chatgpt.com cookie used to flip
+    // Codex into SourceMode::Web, which CodexProvider rejects with
+    // "Source mode 'Web' not supported for this provider" on every refresh.
+    let settings = Settings::default();
+    let mut cookies = ManualCookies::default();
+    cookies.set(
+        ProviderId::Codex.cli_name(),
+        "oai-did=abc; __Secure-next-auth.session-token=xyz",
+    );
+
+    let ctx = super::build_fetch_context(
+        ProviderId::Codex,
+        &settings,
+        &cookies,
+        &ApiKeys::default(),
+        &HashMap::new(),
+    );
+
+    assert_eq!(ctx.source_mode, SourceMode::Auto);
+    assert!(
+        instantiate_provider(ProviderId::Codex)
+            .available_sources()
+            .contains(&ctx.source_mode)
+    );
+}
+
+#[test]
+fn fetch_context_codex_manual_cookie_keeps_explicit_supported_source() {
+    let mut settings = Settings::default();
+    settings.set_usage_source(ProviderId::Codex, "oauth");
+    let mut cookies = ManualCookies::default();
+    cookies.set(ProviderId::Codex.cli_name(), "oai-did=abc");
+
+    let ctx = super::build_fetch_context(
+        ProviderId::Codex,
+        &settings,
+        &cookies,
+        &ApiKeys::default(),
+        &HashMap::new(),
+    );
+
+    assert_eq!(ctx.source_mode, SourceMode::OAuth);
+}
+
+#[test]
+fn fetch_context_claude_uses_oauth_without_manual_cookie() {
+    let settings = Settings::default();
+    let cookies = ManualCookies::default();
+    let api_keys = ApiKeys::default();
+    let token_accounts = HashMap::new();
+
+    let ctx = super::build_fetch_context(
+        ProviderId::Claude,
+        &settings,
+        &cookies,
+        &api_keys,
+        &token_accounts,
+    );
+
+    assert_eq!(ctx.source_mode, SourceMode::OAuth);
+    assert!(ctx.manual_cookie_header.is_none());
+}
+
+#[test]
+fn fetch_context_claude_web_source_defers_cookie_resolution_to_provider() {
+    let mut settings = Settings::default();
+    settings.set_cookie_source(ProviderId::Claude, "browser");
+    settings.set_usage_source(ProviderId::Claude, "web");
+
+    let ctx = super::build_fetch_context(
+        ProviderId::Claude,
+        &settings,
+        &ManualCookies::default(),
+        &ApiKeys::default(),
+        &HashMap::new(),
+    );
+
+    assert_eq!(ctx.source_mode, SourceMode::Web);
+    assert!(ctx.manual_cookie_header.is_none());
+}
+
+#[test]
+fn fetch_context_claude_explicit_cli_source_still_uses_cli() {
+    let mut settings = Settings::default();
+    settings.set_usage_source(ProviderId::Claude, "cli");
+    let cookies = ManualCookies::default();
+    let api_keys = ApiKeys::default();
+    let token_accounts = HashMap::new();
+
+    let ctx = super::build_fetch_context(
+        ProviderId::Claude,
+        &settings,
+        &cookies,
+        &api_keys,
+        &token_accounts,
+    );
+
+    assert_eq!(ctx.source_mode, SourceMode::Cli);
+    assert!(ctx.manual_cookie_header.is_none());
+}
+
+#[test]
+fn fetch_context_manual_cookie_uses_web_without_browser_import() {
+    let settings = Settings::default();
+    let mut cookies = ManualCookies::default();
+    cookies.set("cursor", "session=abc123");
+    let api_keys = ApiKeys::default();
+    let token_accounts = HashMap::new();
+
+    let ctx = super::build_fetch_context(
+        ProviderId::Cursor,
+        &settings,
+        &cookies,
+        &api_keys,
+        &token_accounts,
+    );
+
+    assert_eq!(ctx.source_mode, SourceMode::Web);
+    assert_eq!(ctx.manual_cookie_header.as_deref(), Some("session=abc123"));
+}
+
+#[test]
+fn fetch_context_api_key_provider_uses_auto_without_cookie_import() {
+    let settings = Settings::default();
+    let cookies = ManualCookies::default();
+    let mut api_keys = ApiKeys::default();
+    api_keys.set("deepseek", "sk-test", None);
+    let token_accounts = HashMap::new();
+
+    let ctx = super::build_fetch_context(
+        ProviderId::DeepSeek,
+        &settings,
+        &cookies,
+        &api_keys,
+        &token_accounts,
+    );
+
+    assert_eq!(ctx.source_mode, SourceMode::Auto);
+    assert!(ctx.manual_cookie_header.is_none());
+    assert_eq!(ctx.api_key.as_deref(), Some("sk-test"));
+}
+
+#[test]
+fn fetch_context_kimi_api_key_preserves_auto_for_web_fallback() {
+    let settings = Settings::default();
+    let cookies = ManualCookies::default();
+    let mut api_keys = ApiKeys::default();
+    api_keys.set("kimi", "sk-kimi-test", None);
+    let token_accounts = HashMap::new();
+
+    let ctx = super::build_fetch_context(
+        ProviderId::Kimi,
+        &settings,
+        &cookies,
+        &api_keys,
+        &token_accounts,
+    );
+
+    assert_eq!(ctx.source_mode, SourceMode::Auto);
+    assert!(ctx.manual_cookie_header.is_none());
+    assert_eq!(ctx.api_key.as_deref(), Some("sk-kimi-test"));
+}
+
+#[test]
+fn fetch_context_opencodego_api_key_preserves_auto_for_api_overlay() {
+    let settings = Settings::default();
+    let cookies = ManualCookies::default();
+    let mut api_keys = ApiKeys::default();
+    api_keys.set("opencodego", "go-test", None);
+    let token_accounts = HashMap::new();
+
+    let ctx = super::build_fetch_context(
+        ProviderId::OpenCodeGo,
+        &settings,
+        &cookies,
+        &api_keys,
+        &token_accounts,
+    );
+
+    assert_eq!(ctx.source_mode, SourceMode::Auto);
+    assert!(ctx.manual_cookie_header.is_none());
+    assert_eq!(ctx.api_key.as_deref(), Some("go-test"));
+}
+
+#[test]
+fn fetch_context_orcarouter_manual_cookie_and_api_key_preserve_combined_auto() {
+    let mut settings = Settings::default();
+    settings.set_cookie_source(ProviderId::OrcaRouter, "manual");
+    settings.set_usage_source(ProviderId::OrcaRouter, "auto");
+    let mut cookies = ManualCookies::default();
+    cookies.set("orcarouter", "session=orca-browser-session");
+    let mut api_keys = ApiKeys::default();
+    api_keys.set("orcarouter", "sk-orca-test", None);
+
+    let ctx = super::build_fetch_context(
+        ProviderId::OrcaRouter,
+        &settings,
+        &cookies,
+        &api_keys,
+        &HashMap::new(),
+    );
+
+    assert_eq!(ctx.source_mode, SourceMode::Auto);
+    assert_eq!(
+        ctx.manual_cookie_header.as_deref(),
+        Some("session=orca-browser-session")
+    );
+    assert_eq!(ctx.api_key.as_deref(), Some("sk-orca-test"));
+}
+
+#[test]
+fn fetch_context_includes_minimax_region() {
     let mut settings = Settings::default();
     settings.set_api_region(ProviderId::MiniMax, "cn");
     settings.set_api_region(ProviderId::Kimi, "international");
@@ -625,6 +1012,99 @@ fn chart_data_requires_account_email_for_codex() {
         super::chart::load_openai_dashboard_chart_data_for_test("codex", None);
     assert!(credits_history.is_empty());
     assert!(usage_breakdown.is_empty());
+}
+
+#[test]
+fn cookie_options_for_cookie_supporting_provider() {
+    let opts = super::cookie_source_options_for("codex", Language::English);
+    let values: Vec<_> = opts.iter().map(|o| o.value.as_str()).collect();
+    assert_eq!(values, vec!["auto", "manual", "off"]);
+    assert!(opts.iter().any(|o| o.label == "Automatic"));
+    assert!(opts.iter().any(|o| o.label == "Manual"));
+    assert!(opts.iter().any(|o| o.label == "Disabled"));
+}
+
+#[test]
+fn orcarouter_cookie_options_expose_auto_and_manual_browser_session_sources() {
+    let opts = super::cookie_source_options_for("orcarouter", Language::English);
+    let values: Vec<_> = opts.iter().map(|o| o.value.as_str()).collect();
+    assert_eq!(values, vec!["auto", "manual"]);
+    assert!(opts.iter().any(|o| o.label == "Automatic"));
+    assert!(opts.iter().any(|o| o.label == "Manual"));
+}
+
+#[test]
+fn cookie_options_empty_for_providers_without_picker() {
+    assert!(super::cookie_source_options_for("anthropic", Language::English).is_empty());
+    assert!(super::cookie_source_options_for("unknown", Language::English).is_empty());
+}
+
+#[test]
+fn region_options_for_regional_provider() {
+    let opts = super::region_options_for("alibaba");
+    let values: Vec<_> = opts.iter().map(|o| o.value.as_str()).collect();
+    assert_eq!(values, vec!["singapore", "us", "germany", "hongkong", "cn"]);
+}
+
+#[test]
+fn alibaba_token_plan_region_options() {
+    let opts = super::region_options_for("alibabatokenplan");
+    let values: Vec<_> = opts.iter().map(|o| o.value.as_str()).collect();
+    let labels: Vec<_> = opts.iter().map(|o| o.label.as_str()).collect();
+    assert_eq!(values, vec!["cn", "intl", "cn-personal", "intl-personal"]);
+    assert_eq!(
+        labels,
+        vec![
+            "China Team",
+            "International Team",
+            "China Personal/Solo",
+            "International Personal/Solo"
+        ]
+    );
+}
+
+#[test]
+fn minimax_region_options_match_upstream_hosts() {
+    let opts = super::region_options_for("minimax");
+    let values: Vec<_> = opts.iter().map(|o| o.value.as_str()).collect();
+    let labels: Vec<_> = opts.iter().map(|o| o.label.as_str()).collect();
+    assert_eq!(values, vec!["global", "cn"]);
+    assert_eq!(
+        labels,
+        vec![
+            "Global (platform.minimax.io)",
+            "China mainland (platform.minimaxi.com)"
+        ]
+    );
+}
+
+#[test]
+fn region_options_empty_for_non_regional_provider() {
+    assert!(super::region_options_for("claude").is_empty());
+    assert!(super::region_options_for("codex").is_empty());
+}
+
+#[test]
+fn cookie_source_option_roundtrips_serde() {
+    let opt = super::CookieSourceOption {
+        value: "auto".to_string(),
+        label: "Automatic".to_string(),
+        description: Some("Imports browser cookies.".to_string()),
+    };
+    let json = serde_json::to_string(&opt).unwrap();
+    let back: super::CookieSourceOption = serde_json::from_str(&json).unwrap();
+    assert_eq!(opt, back);
+}
+
+#[test]
+fn region_option_roundtrips_serde() {
+    let opt = super::RegionOption {
+        value: "intl".to_string(),
+        label: "International".to_string(),
+    };
+    let json = serde_json::to_string(&opt).unwrap();
+    let back: super::RegionOption = serde_json::from_str(&json).unwrap();
+    assert_eq!(opt, back);
 }
 
 // ── Phase 6d — credential detection UIs ────────────────────────
