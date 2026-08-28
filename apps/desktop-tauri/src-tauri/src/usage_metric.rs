@@ -299,6 +299,19 @@ fn automatic_window(
         return Some(semantic_monthly.clone());
     }
 
+    // OrcaRouter's API workspace summary is intentionally informational: the
+    // provider does not expose a meaningful quota limit there. Once wallet
+    // enrichment is available, however, used + balance is the funded total,
+    // which gives the float bar a meaningful depletion metric.
+    if provider == Some(ProviderId::OrcaRouter)
+        && snapshot.source_label == "api+web"
+        && snapshot.primary.is_informational
+    {
+        if let Some(window) = cost_window(snapshot) {
+            return Some(window);
+        }
+    }
+
     if provider == Some(ProviderId::Claude) {
         let weekly = non_informational(snapshot.secondary.as_ref());
         if let (Some(model), Some(weekly)) = (snapshot.model_specific.as_ref(), weekly) {
@@ -628,10 +641,26 @@ fn average_window(snapshot: &ProviderUsageSnapshot) -> Option<RateWindowSnapshot
 
 fn cost_window(snapshot: &ProviderUsageSnapshot) -> Option<RateWindowSnapshot> {
     let cost = snapshot.cost.as_ref()?;
-    let limit = cost.limit?;
-    if limit <= 0.0 {
+    if !cost.used.is_finite() || cost.used < 0.0 {
         return None;
     }
+
+    let limit = match cost.limit {
+        Some(limit) if limit.is_finite() && limit > 0.0 => limit,
+        _ if ProviderId::from_cli_name(&snapshot.provider_id) == Some(ProviderId::OrcaRouter) => {
+            let balance = cost.balance?;
+            if !balance.is_finite() || balance < 0.0 {
+                return None;
+            }
+            let funded_total = cost.used + balance;
+            if !funded_total.is_finite() || funded_total <= 0.0 {
+                return None;
+            }
+            funded_total
+        }
+        _ => return None,
+    };
+
     Some(derived_window(
         (cost.used / limit) * 100.0,
         cost.resets_at.clone(),
@@ -691,4 +720,318 @@ fn automatic_window_is_exhausted(window: &RateWindowSnapshot) -> bool {
 }
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::*;
+
+    fn window(used_percent: f64) -> RateWindowSnapshot {
+        derived_window(used_percent, None)
+    }
+
+    fn snapshot() -> ProviderUsageSnapshot {
+        ProviderUsageSnapshot {
+            provider_id: "codex".to_string(),
+            display_name: "Codex".to_string(),
+            primary: window(20.0),
+            primary_label: None,
+            secondary: Some(window(60.0)),
+            secondary_label: None,
+            model_specific: None,
+            tertiary: None,
+            tertiary_label: None,
+            extra_rate_windows: Vec::new(),
+            cost: None,
+            plan_name: None,
+            account_email: None,
+            subscription: None,
+            source_label: "test".to_string(),
+            has_successful_claude_cli_quota: false,
+            updated_at: "2026-08-16T00:00:00Z".to_string(),
+            error: None,
+            error_state: codexbar::core::ProviderStateKind::Ready,
+            pace: None,
+            account_organization: None,
+            tray_status_label: None,
+            fetch_duration_ms: None,
+            wayfinder_usage: None,
+            session_equivalent_forecast: None,
+        }
+    }
+
+    #[test]
+    fn weekly_preference_selects_the_weekly_window() {
+        let snapshot = snapshot();
+        let mut settings = Settings::default();
+        settings.set_provider_metric(ProviderId::Codex, MetricPreference::Weekly);
+
+        assert_eq!(
+            selected_usage_window(&snapshot, &settings).used_percent,
+            60.0
+        );
+    }
+
+    #[test]
+    fn missing_selected_session_falls_back_to_a_real_window() {
+        let mut snapshot = snapshot();
+        snapshot.primary.is_informational = true;
+        snapshot.primary.used_percent = 0.0;
+        let mut settings = Settings::default();
+        settings.set_provider_metric(ProviderId::Codex, MetricPreference::Session);
+
+        assert_eq!(
+            selected_usage_window(&snapshot, &settings).used_percent,
+            60.0
+        );
+    }
+
+    #[test]
+    fn automatic_selects_the_highest_real_window() {
+        let snapshot = snapshot();
+
+        assert_eq!(
+            selected_usage_window(&snapshot, &Settings::default()).used_percent,
+            60.0
+        );
+    }
+
+    #[test]
+    fn cursor_automatic_uses_semantic_monthly_lane_and_keeps_grok_bot_explicit() {
+        let mut snapshot = snapshot();
+        snapshot.provider_id = "cursor".to_string();
+        snapshot.primary = window(85.0);
+        snapshot.secondary = Some(window(20.0));
+        snapshot.extra_rate_windows = vec![crate::commands::NamedRateWindowSnapshot {
+            id: "cursor-grok-bot".to_string(),
+            title: "Grok Bot".to_string(),
+            window: window(95.0),
+        }];
+
+        assert_eq!(
+            selected_usage_window(&snapshot, &Settings::default()).used_percent,
+            20.0
+        );
+
+        let mut settings = Settings::default();
+        settings.set_provider_metric(ProviderId::Cursor, MetricPreference::ExtraUsage);
+        assert_eq!(
+            selected_usage_window(&snapshot, &settings).used_percent,
+            95.0
+        );
+    }
+
+    #[test]
+    fn opencodego_automatic_prefers_explicitly_exhausted_window_over_higher_percentage() {
+        let mut snapshot = snapshot();
+        snapshot.provider_id = "opencodego".to_string();
+        snapshot.primary.is_exhausted = true;
+
+        let selected = selected_usage_window(&snapshot, &Settings::default());
+
+        assert_eq!(selected.used_percent, 20.0);
+        assert!(selected.is_exhausted);
+    }
+
+    #[test]
+    fn claude_and_codex_automatic_keep_highest_used_window() {
+        for provider_id in ["claude", "codex"] {
+            let mut snapshot = snapshot();
+            snapshot.provider_id = provider_id.to_string();
+            snapshot.primary.is_exhausted = true;
+
+            let selected = selected_usage_window(&snapshot, &Settings::default());
+
+            assert_eq!(
+                selected.used_percent, 60.0,
+                "{provider_id} should keep highest-used automatic selection"
+            );
+            assert!(!selected.is_exhausted);
+        }
+    }
+
+    #[test]
+    fn automatic_treats_a_full_window_as_exhausted_even_without_the_flag() {
+        let mut snapshot = snapshot();
+        let mut full = window(100.0);
+        full.is_exhausted = false;
+        snapshot.tertiary = Some(full);
+
+        let selected = selected_usage_window(&snapshot, &Settings::default());
+
+        assert_eq!(selected.used_percent, 100.0);
+        assert!(!selected.is_exhausted);
+    }
+
+    #[test]
+    fn non_automatic_highest_window_keeps_percentage_order() {
+        let healthy = window(80.0);
+        let mut exhausted = window(20.0);
+        exhausted.is_exhausted = true;
+
+        let selected = highest_window([&healthy, &exhausted].into_iter()).expect("window");
+
+        assert_eq!(selected.used_percent, 80.0);
+    }
+
+    #[test]
+    fn antigravity_automatic_prefers_active_core_quota_over_exhausted_extra_window() {
+        let mut snapshot = snapshot();
+        snapshot.provider_id = "antigravity".to_string();
+        snapshot.primary = window(100.0);
+        snapshot.primary.is_exhausted = true;
+        snapshot.primary_label = Some("Gemini 5h".to_string());
+        snapshot.secondary = Some(window(88.0));
+        snapshot.secondary_label = Some("Gemini Weekly".to_string());
+        snapshot.extra_rate_windows = vec![crate::commands::NamedRateWindowSnapshot {
+            id: "antigravity-quota-summary-3p-weekly".to_string(),
+            title: "Claude/GPT weekly".to_string(),
+            window: window(100.0),
+        }];
+
+        let selected = selected_usage_window(&snapshot, &Settings::default());
+
+        assert_eq!(selected.used_percent, 88.0);
+        assert!(!selected.is_exhausted);
+    }
+
+    #[test]
+    fn antigravity_automatic_uses_core_slots_only() {
+        let mut snapshot = snapshot();
+        snapshot.provider_id = "antigravity".to_string();
+        snapshot.primary = window(80.0);
+        snapshot.secondary = Some(window(20.0));
+        snapshot.model_specific = Some(window(90.0));
+        snapshot.extra_rate_windows = vec![crate::commands::NamedRateWindowSnapshot {
+            id: "legacy-other".to_string(),
+            title: "Other".to_string(),
+            window: window(100.0),
+        }];
+
+        let selected = selected_usage_window(&snapshot, &Settings::default());
+
+        assert_eq!(selected.used_percent, 90.0);
+    }
+
+    #[test]
+    fn single_meaningful_quota_omits_the_companion_icon_lane() {
+        let mut snapshot = snapshot();
+        snapshot
+            .secondary
+            .as_mut()
+            .expect("fixture has a secondary window")
+            .is_informational = true;
+
+        let (selected, companion) = selected_usage_icon_windows(&snapshot, &Settings::default());
+
+        assert_eq!(selected.used_percent, 20.0);
+        assert!(companion.is_none());
+    }
+
+    #[test]
+    fn average_preference_derives_the_combined_percentage() {
+        let mut snapshot = snapshot();
+        snapshot.provider_id = "gemini".to_string();
+        let mut settings = Settings::default();
+        settings.set_provider_metric(ProviderId::Gemini, MetricPreference::Average);
+
+        let selected = selected_usage_window(&snapshot, &settings);
+        assert_eq!(selected.used_percent, 40.0);
+        assert_eq!(selected.remaining_percent, 60.0);
+    }
+
+    #[test]
+    fn orcarouter_wallet_derives_funded_total_for_automatic_metric() {
+        let mut snapshot = snapshot();
+        snapshot.provider_id = "orcarouter".to_string();
+        snapshot.display_name = "OrcaRouter".to_string();
+        snapshot.source_label = "api+web".to_string();
+        snapshot.primary = window(0.0);
+        snapshot.primary.is_informational = true;
+        snapshot.secondary = None;
+        snapshot.cost = Some(crate::commands::CostSnapshotBridge {
+            used: 15.0,
+            limit: None,
+            remaining: None,
+            currency_code: "USD".to_string(),
+            currency_symbol: Some("$".to_string()),
+            period: "Workspace".to_string(),
+            resets_at: None,
+            formatted_used: "$15.00".to_string(),
+            formatted_limit: None,
+            balance: Some(5.0),
+            formatted_balance: Some("$5.00".to_string()),
+            daily: Vec::new(),
+        });
+
+        let selected = selected_usage_window(&snapshot, &Settings::default());
+        assert!((selected.used_percent - 75.0).abs() < f64::EPSILON);
+        assert!((selected.remaining_percent - 25.0).abs() < f64::EPSILON);
+        assert!(!selected.is_informational);
+    }
+
+    #[test]
+    fn orcarouter_wallet_only_snapshot_does_not_invent_spend_ratio() {
+        let mut snapshot = snapshot();
+        snapshot.provider_id = "orcarouter".to_string();
+        snapshot.display_name = "OrcaRouter".to_string();
+        snapshot.source_label = "web".to_string();
+        snapshot.primary = window(0.0);
+        snapshot.primary.is_informational = true;
+        snapshot.secondary = None;
+        snapshot.cost = Some(crate::commands::CostSnapshotBridge {
+            used: 0.0,
+            limit: None,
+            remaining: None,
+            currency_code: "USD".to_string(),
+            currency_symbol: Some("$".to_string()),
+            period: "Wallet".to_string(),
+            resets_at: None,
+            formatted_used: "$0.00".to_string(),
+            formatted_limit: None,
+            balance: Some(5.0),
+            formatted_balance: Some("$5.00".to_string()),
+            daily: Vec::new(),
+        });
+
+        let selected = selected_usage_window(&snapshot, &Settings::default());
+        assert!((selected.used_percent - 0.0).abs() < f64::EPSILON);
+        assert!((selected.remaining_percent - 100.0).abs() < f64::EPSILON);
+        assert!(selected.is_informational);
+    }
+
+    #[test]
+    fn balance_without_limit_does_not_change_other_providers() {
+        let mut snapshot = snapshot();
+        snapshot.primary = window(40.0);
+        snapshot.secondary = None;
+        snapshot.cost = Some(crate::commands::CostSnapshotBridge {
+            used: 15.0,
+            limit: None,
+            remaining: None,
+            currency_code: "USD".to_string(),
+            currency_symbol: Some("$".to_string()),
+            period: "Workspace".to_string(),
+            resets_at: None,
+            formatted_used: "$15.00".to_string(),
+            formatted_limit: None,
+            balance: Some(5.0),
+            formatted_balance: Some("$5.00".to_string()),
+            daily: Vec::new(),
+        });
+
+        let selected = selected_usage_window(&snapshot, &Settings::default());
+        assert!((selected.used_percent - 40.0).abs() < f64::EPSILON);
+        assert!((selected.remaining_percent - 60.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn presentation_payload_flattens_the_snapshot_and_selected_metric() {
+        let presentation = crate::commands::ProviderUsagePresentationSnapshot::new(
+            snapshot(),
+            &Settings::default(),
+        );
+        let value = serde_json::to_value(presentation).expect("serialize presentation");
+
+        assert_eq!(value["providerId"], "codex");
+        assert_eq!(value["selectedMetric"]["usedPercent"], 60.0);
+        assert!(value.get("snapshot").is_none());
+    }
+}
