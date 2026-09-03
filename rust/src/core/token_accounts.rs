@@ -325,6 +325,7 @@ impl TokenAccountSupport {
             | ProviderId::Pi
             | ProviderId::Gemini
             | ProviderId::GeminiApps
+            | ProviderId::GeminiApi
             | ProviderId::Antigravity
             | ProviderId::Kiro
             | ProviderId::VertexAI
