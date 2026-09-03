@@ -364,42 +364,7 @@ impl TokenAccountSupport {
             | ProviderId::QwenCloud
             | ProviderId::Fireworks
             | ProviderId::Meta
-            | ProviderId::Nous
-            | ProviderId::Muse
-            | ProviderId::AtlasCloud
-            | ProviderId::Hyper
-            | ProviderId::GitKraken
-            | ProviderId::Bifrost
-            | ProviderId::LLMMan
-            | ProviderId::DevPass
-            | ProviderId::XKiro
-            | ProviderId::Raycast
-            | ProviderId::Vercel
-            | ProviderId::Synthetic
-            | ProviderId::ClawRouter
-            | ProviderId::Langdock
-            | ProviderId::LithosAI
-            | ProviderId::Linkup
-            | ProviderId::MuseAI
-            | ProviderId::WorkBuddy
-            | ProviderId::SailResearch
-            | ProviderId::Sofya
-            | ProviderId::TinyApi
-            | ProviderId::Xapi
-            | ProviderId::Tavily
-            | ProviderId::Exa
-            | ProviderId::Cosmic
-            | ProviderId::Aerostack
-            | ProviderId::Parallel
-            | ProviderId::Fal
-            | ProviderId::Flora
-            | ProviderId::FutureAgi
-            | ProviderId::Munito
-            | ProviderId::Soniox
-            | ProviderId::ClaudePlatform
-            | ProviderId::TraeCn
-            | ProviderId::Chatbox
-            | ProviderId::Abliteration => None,
+            | ProviderId::AiHubMix => None,
         }
     }
 

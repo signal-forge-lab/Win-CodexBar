@@ -84,4 +84,5 @@ export const TEST_PROVIDER_CATALOG: Array<[string, string]> = [
   ["replicate", "Replicate"],
   ["meta", "Meta"],
   ["orcarouter", "OrcaRouter"],
+  ["aihubmix", "AIHubMix"],
 ];

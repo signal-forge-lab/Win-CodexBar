@@ -338,6 +338,7 @@ export const PROVIDER_ICON_REGISTRY: Record<string, ProviderIcon> = {
   xkiro:       { id: "xkiro",       brandColor: "#52c99b", fallbackLetter: "X", svgPath: RAW.xkiro },
   meta:        { id: "meta",        brandColor: "#0467DF", fallbackLetter: "M", svgPath: RAW.meta },
   orcarouter:  { id: "orcarouter",  brandColor: "#0891b2", fallbackLetter: "O" },
+  aihubmix:    { id: "aihubmix",    brandColor: "#2563eb", fallbackLetter: "A" },
 };
 
 const ALIASES: Record<string, string> = {
