@@ -16,8 +16,7 @@ import type {
 interface Props {
   providerId: string;
   cookieDomain: string | null;
-  /** Called after the stored cookie changes so the detail pane can refresh. */
-  onChanged?: () => void;
+  allowBrowserImport?: boolean;
 }
 
 function cookiePlaceholder(
@@ -37,7 +36,11 @@ function cookiePlaceholder(
  * Per-provider browser cookie management. Renders nothing for providers
  * that do not have a cookieDomain (i.e. don't authenticate via web cookies).
  */
-export function CookieSection({ providerId, cookieDomain, onChanged }: Props) {
+export function CookieSection({
+  providerId,
+  cookieDomain,
+  allowBrowserImport = true,
+}: Props) {
   const { t } = useLocale();
   const [saved, setSaved] = useState<CookieInfoBridge | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -79,8 +82,13 @@ export function CookieSection({ providerId, cookieDomain, onChanged }: Props) {
   }, [reload, cookieDomain]);
 
   useEffect(() => {
-    if (cookieDomain === null) return;
-    listDetectedBrowsers(providerId)
+    if (cookieDomain === null || !allowBrowserImport) {
+      setBrowsers([]);
+      setBrowsersLoaded(true);
+      setBrowserType("");
+      return;
+    }
+    listDetectedBrowsers()
       .then((list) => {
         setBrowsers(list);
         setBrowsersLoaded(true);
@@ -90,7 +98,7 @@ export function CookieSection({ providerId, cookieDomain, onChanged }: Props) {
         // A failed lookup says nothing about installed browsers, so the
         // empty-state hint stays hidden.
       });
-  }, [cookieDomain, providerId]);
+  }, [cookieDomain, allowBrowserImport]);
 
   if (cookieDomain === null) return null;
   if (!loaded) return null;
@@ -179,11 +187,7 @@ export function CookieSection({ providerId, cookieDomain, onChanged }: Props) {
         <p className="credential-empty">{t("BrowserCookieNoneSaved")}</p>
       )}
 
-      {browsersLoaded && browsers.length === 0 && (
-        <p className="credential-empty">{t("NoBrowsersDetectedHint")}</p>
-      )}
-
-      {browsersLoaded && browsers.length > 0 && (
+      {allowBrowserImport && browsersLoaded && browsers.length > 0 && (
         <>
           {importError && (
             <div className="settings-status settings-status--error">
