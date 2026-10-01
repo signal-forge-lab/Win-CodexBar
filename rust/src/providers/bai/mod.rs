@@ -65,8 +65,8 @@ impl BaiProvider {
             metadata: ProviderMetadata {
                 id: ProviderId::Bai,
                 display_name: "b.ai",
-                session_label: "Purchased credits",
-                weekly_label: "Funded credits",
+                session_label: "Funded credits",
+                weekly_label: "Purchased credits",
                 supports_opus: false,
                 supports_credits: true,
                 default_enabled: false,
@@ -208,7 +208,22 @@ fn result_from_values(
 ) -> Result<ProviderFetchResult, ProviderError> {
     let values = validate(values)?;
     let purchased_remaining = (values.balance - values.bonus_remaining).max(0.0);
-    let primary =
+    let primary = if values.funded_total > 0.0 && values.funded_total + 1e-9 >= values.balance {
+        let funded_used = (values.funded_total - values.balance).clamp(0.0, values.funded_total);
+        RateWindow::with_details(
+            (funded_used / values.funded_total) * 100.0,
+            None,
+            None,
+            Some(format!(
+                "{} remaining of {} total",
+                format_points(values.balance),
+                format_points(values.funded_total)
+            )),
+        )
+    } else {
+        RateWindow::informational(format!("{} total balance", format_points(values.balance)))
+    };
+    let purchased =
         if values.purchased_total > 0.0 && values.purchased_total + 1e-9 >= purchased_remaining {
             let purchased_used =
                 (values.purchased_total - purchased_remaining).clamp(0.0, values.purchased_total);
@@ -229,30 +244,23 @@ fn result_from_values(
             ))
         };
 
-    let mut usage = UsageSnapshot::new(primary).with_primary_label("Purchased credits");
-    if values.funded_total > 0.0 && values.funded_total + 1e-9 >= values.balance {
-        let funded_used = (values.funded_total - values.balance).clamp(0.0, values.funded_total);
-        usage = usage
-            .with_secondary(RateWindow::with_details(
-                (funded_used / values.funded_total) * 100.0,
-                None,
-                None,
-                Some(format!(
-                    "{} remaining of {} total",
-                    format_points(values.balance),
-                    format_points(values.funded_total)
-                )),
-            ))
-            .with_secondary_label("Funded credits");
-    }
+    let mut usage = UsageSnapshot::new(primary)
+        .with_primary_label("Funded credits")
+        .with_secondary(purchased)
+        .with_secondary_label("Purchased credits");
     usage = usage
         .with_extra_rate_window(
             "bonus",
             "Bonus balance",
-            RateWindow::informational(format!(
-                "{} bonus remaining",
-                format_points(values.bonus_remaining)
-            )),
+            RateWindow::informational(if values.bonus_total > 0.0 {
+                format!(
+                    "{} bonus remaining of {}",
+                    format_points(values.bonus_remaining),
+                    format_points(values.bonus_total)
+                )
+            } else {
+                format!("{} bonus remaining", format_points(values.bonus_remaining))
+            }),
         )
         .with_extra_rate_window(
             "funding",
@@ -361,9 +369,18 @@ mod tests {
     }
 
     #[test]
-    fn purchased_credit_usage_drives_floatbar_percentage() {
+    fn funded_credit_usage_drives_primary_percentage() {
         let initial = result_from_values(current_values(), "test").unwrap();
         assert_eq!(initial.usage.primary.used_percent, 0.0);
+        assert_eq!(
+            initial.usage.primary_label.as_deref(),
+            Some("Funded credits")
+        );
+        assert_eq!(
+            initial.usage.secondary_label.as_deref(),
+            Some("Purchased credits")
+        );
+        assert_eq!(initial.usage.secondary.as_ref().unwrap().used_percent, 0.0);
         assert_eq!(initial.cost.as_ref().unwrap().limit, Some(15_000_000.0));
         assert_eq!(initial.cost.as_ref().unwrap().balance, Some(15_000_000.0));
 
@@ -372,14 +389,11 @@ mod tests {
         later.bonus_remaining = 0.0;
         later.monthly_spent = 7_000_000.0;
         let result = result_from_values(later, "test").unwrap();
-        assert!((result.usage.primary.used_percent - 20.0).abs() < 1e-9);
-        assert_eq!(result.cost.as_ref().unwrap().used, 7_000_000.0);
         assert!(
-            (result.usage.secondary.as_ref().unwrap().used_percent
-                - (7_000_000.0 / 15_000_000.0 * 100.0))
-                .abs()
-                < 1e-9
+            (result.usage.primary.used_percent - (7_000_000.0 / 15_000_000.0 * 100.0)).abs() < 1e-9
         );
+        assert_eq!(result.cost.as_ref().unwrap().used, 7_000_000.0);
+        assert!((result.usage.secondary.as_ref().unwrap().used_percent - 20.0).abs() < 1e-9);
     }
 
     #[test]
@@ -403,18 +417,30 @@ mod tests {
             .find(|window| window.id == "bonus")
             .unwrap();
         assert!(bonus.window.is_informational);
+        assert_eq!(
+            bonus.window.reset_description.as_deref(),
+            Some("5M bonus remaining of 5M")
+        );
         assert!(!result.usage.secondary.as_ref().unwrap().is_informational);
     }
 
     #[test]
-    fn bonus_consumption_does_not_count_as_purchased_credit_usage() {
+    fn funded_credit_usage_drives_floatbar_while_bonus_is_spent_first() {
         let mut values = current_values();
         values.balance = 12_000_000.0;
         values.bonus_remaining = 2_000_000.0;
         values.monthly_spent = 3_000_000.0;
         let result = result_from_values(values, "test").unwrap();
-        assert_eq!(result.usage.primary.used_percent, 0.0);
-        assert!((result.usage.secondary.as_ref().unwrap().used_percent - 20.0).abs() < 1e-9);
+        assert_eq!(
+            result.usage.primary_label.as_deref(),
+            Some("Funded credits")
+        );
+        assert!((result.usage.primary.used_percent - 20.0).abs() < 1e-9);
+        assert_eq!(
+            result.usage.secondary_label.as_deref(),
+            Some("Purchased credits")
+        );
+        assert_eq!(result.usage.secondary.as_ref().unwrap().used_percent, 0.0);
     }
 
     #[test]
@@ -437,6 +463,8 @@ mod tests {
         let provider = BaiProvider::new();
         assert_eq!(provider.id(), ProviderId::Bai);
         assert_eq!(provider.metadata().display_name, "b.ai");
+        assert_eq!(provider.metadata().session_label, "Funded credits");
+        assert_eq!(provider.metadata().weekly_label, "Purchased credits");
         assert_eq!(provider.metadata().dashboard_url, Some(DASHBOARD_URL));
         assert!(provider.metadata().supports_credits);
         assert_eq!(

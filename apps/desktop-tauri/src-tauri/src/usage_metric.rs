@@ -628,18 +628,18 @@ mod tests {
     }
 
     #[test]
-    fn bai_purchased_credit_percentage_drives_floatbar_metric() {
+    fn bai_funded_credit_percentage_drives_floatbar_metric() {
         let mut snapshot = snapshot();
         snapshot.provider_id = "bai".to_string();
         snapshot.display_name = "b.ai".to_string();
-        snapshot.source_label = "browser-cdp".to_string();
-        snapshot.primary = window(20.0);
+        snapshot.source_label = "browser-bridge".to_string();
+        snapshot.primary = window(46.6666666667);
         snapshot.secondary = Some(RateWindowSnapshot {
-            used_percent: 46.6666666667,
-            remaining_percent: 53.3333333333,
+            used_percent: 20.0,
+            remaining_percent: 80.0,
             window_minutes: None,
             resets_at: None,
-            reset_description: Some("8M remaining of 15M total".to_string()),
+            reset_description: Some("8M purchased remaining of 10M".to_string()),
             is_exhausted: false,
             is_informational: false,
             reserve_percent: None,
@@ -666,8 +666,8 @@ mod tests {
         });
 
         let selected = selected_usage_window(&snapshot, &Settings::default());
-        assert!((selected.used_percent - 20.0).abs() < f64::EPSILON);
-        assert!((selected.remaining_percent - 80.0).abs() < f64::EPSILON);
+        assert!((selected.used_percent - 46.6666666667).abs() < f64::EPSILON);
+        assert!((selected.remaining_percent - 53.3333333333).abs() < f64::EPSILON);
         assert!(!selected.is_informational);
     }
 
