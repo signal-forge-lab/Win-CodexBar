@@ -152,7 +152,7 @@ const COUNT: usize = 115;
 
 pub(crate) static ALL: [ProviderId; COUNT] = {
     // Indexing SPECS by discriminant relies on rows following declaration order.
-    assert!(P::Abliteration as usize + 1 == COUNT);
+    assert!(P::Bai as usize + 1 == COUNT);
     let mut ids = [P::Codex; COUNT];
     let mut i = 0;
     while i < COUNT {
@@ -766,39 +766,32 @@ pub(crate) static SPECS: [ProviderSpec; COUNT] = [
     spec(P::Munito, "munito", "Munito", "#702CF6")
         .labels("Today", "This month")
         .dashboard("https://console.munito.ai"),
-    spec(
-        P::ClaudePlatform,
-        "claudeplatform",
-        "Claude Platform",
-        "#CC7C5E",
-    )
-    .labels("API credit", "Purchased credit")
-    .cookie("platform.claude.com")
-    .dashboard("https://platform.claude.com/settings/billing")
-    .status("https://status.claude.com/")
-    .aliases(&["claude-platform"])
-    .parse_aliases(&["claude platform"]),
-    spec(P::Soniox, "soniox", "Soniox", "#253772")
-        .labels("Monthly budget", "Usage")
-        .dashboard("https://console.soniox.com")
-        .status("https://status.soniox.com"),
-    spec(P::TraeCn, "traecn", "Trae CN", "#4D7CFE")
-        .labels("Usage", "Window")
-        .cookie("api.trae.cn")
-        .dashboard("https://www.trae.cn/dashboard#usage")
-        .aliases(&["trae-cn"])
-        .parse_aliases(&["trae cn"]),
-    spec(P::Chatbox, "chatbox", "Chatbox AI", "#228BE6")
-        .labels("Plan", "Top-up credits")
-        .dashboard("https://chatboxai.app")
-        .parse_aliases(&["chatbox ai"]),
-    spec(
-        P::Abliteration,
-        "abliteration",
-        "abliteration.ai",
-        "#1B1B1B",
-    )
-    .labels("Credits", "Usage")
-    .dashboard("https://abliteration.ai")
-    .parse_aliases(&["abliteration.ai"]),
+    spec(P::OrcaRouter, "orcarouter", "OrcaRouter", "#0EA5E9")
+        .labels("Workspace usage", "Spend limit")
+        .cookie("orcarouter.ai")
+        .credits()
+        .dashboard("https://www.orcarouter.ai/console")
+        .parse_aliases(&["orca-router"]),
+    // Keep the pre-rebase persisted CLI id so existing enabled-provider settings survive.
+    spec(P::GeminiApps, "geminiapps", "Gemini Apps", "#8B5CF6")
+        .labels("Current usage", "Weekly limit")
+        .dashboard("https://gemini.google.com/usage")
+        .parse_aliases(&["gemini-apps", "gemini apps"]),
+    spec(P::GeminiApi, "gemini-api", "Gemini API", "#4285F4")
+        .labels("Monthly spend cap", "Spend")
+        .credits()
+        .dashboard("https://aistudio.google.com/spend")
+        .status("https://status.cloud.google.com")
+        .parse_aliases(&["geminiapi", "gemini api"]),
+    spec(P::AiHubMix, "aihubmix", "AIHubMix", "#38BDF8")
+        .labels("Credit balance", "Account")
+        .credits()
+        .dashboard("https://console.aihubmix.com/topup")
+        .parse_aliases(&["ai-hub-mix"]),
+    spec(P::Bai, "bai", "b.ai", "#6366F1")
+        .labels("Funded credits", "Purchased credits")
+        .cookie("chat.b.ai")
+        .credits()
+        .dashboard("https://chat.b.ai/usage")
+        .parse_aliases(&["b.ai"]),
 ];

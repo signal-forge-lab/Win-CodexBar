@@ -67,6 +67,7 @@ impl GeminiAppsProvider {
                 is_primary: false,
                 dashboard_url: Some("https://gemini.google.com/usage"),
                 status_page_url: None,
+                tertiary_label_key: None,
             },
         }
     }

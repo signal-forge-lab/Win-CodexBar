@@ -133,11 +133,11 @@ pub enum ProviderId {
     Flora,
     FutureAgi,
     Munito,
-    ClaudePlatform,
-    Soniox,
-    TraeCn,
-    Chatbox,
-    Abliteration,
+    OrcaRouter,
+    GeminiApps,
+    GeminiApi,
+    AiHubMix,
+    Bai,
 }
 
 impl ProviderId {

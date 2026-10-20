@@ -31,21 +31,27 @@ use crate::providers::TavilyProvider;
 use crate::providers::TraeCnProvider;
 use crate::providers::WorkBuddyProvider;
 use crate::providers::{
-    AbacusProvider, AiAndProvider, AiHubMixProvider, AlibabaProvider, AlibabaTokenPlanProvider,
-    AmpProvider, AntigravityProvider, AugmentProvider, AzureOpenAIProvider, BaiProvider,
-    BedrockProvider, ChutesProvider, ClaudeProvider, ClinePassProvider, CodeBuddyProvider,
-    CodebuffProvider, CodexProvider, CommandCodeProvider, CopilotProvider, CrofProvider,
+    AbacusProvider, AiAndProvider, AixyProvider, AlibabaProvider, AlibabaTokenPlanProvider,
+    AmpProvider, AntigravityProvider, AugmentProvider, AzureOpenAIProvider, BedrockProvider,
+    BifrostProvider, ChutesProvider, ClaudeProvider, ClinePassProvider, CodeBuddyProvider,
+    CodeRabbitProvider, CodebuffProvider, CodexProvider, CommandCodeProvider, CopilotProvider,
     CrossModelProvider, CursorProvider, DeepInfraProvider, DeepSeekProvider, DeepgramProvider,
-    DevinProvider, DoubaoProvider, ElevenLabsProvider, FactoryProvider, FireworksProvider,
-    GeminiApiProvider, GeminiAppsProvider, GeminiProvider, GrokProvider, GroqProvider,
-    InfiniProvider, JetBrainsProvider, KiloProvider, KimiK2Provider, KimiProvider, KiroProvider,
-    LLMProxyProvider, LiteLLMProvider, LongCatProvider, ManusProvider, MetaProvider, MiMoProvider,
-    MiniMaxProvider, MistralProvider, NanoGPTProvider, NeuralwattProvider, NotionProvider,
-    OllamaProvider, OpenAIApiProvider, OpenCodeGoProvider, OpenCodeProvider, OpenRouterProvider,
-    OrcaRouterProvider, PerplexityProvider, PoeProvider, QoderProvider, QwenCloudProvider,
-    SakanaProvider, StepFunProvider, Sub2ApiProvider, T3ChatProvider, VeniceProvider,
-    VertexAIProvider, WarpProvider, WayfinderProvider, WindsurfProvider, XaiProvider, ZaiProvider,
+    DevPassProvider, DevinProvider, DoubaoProvider, ElevenLabsProvider, FactoryProvider,
+    FireworksProvider, GeminiProvider, GitKrakenProvider, GrokProvider, GroqProvider,
+    HelmcodeProvider, HuggingFaceProvider, HyperProvider, InfiniProvider, JetBrainsProvider,
+    KiloProvider, KimiK2Provider, KimiProvider, KiroProvider, LLMManProvider, LLMProxyProvider,
+    LiteLLMProvider, LongCatProvider, ManusProvider, MetaProvider, MiMoProvider, MiniMaxProvider,
+    MistralProvider, MuseProvider, NanoGPTProvider, NeuralwattProvider, NotionProvider,
+    NousProvider, OllamaProvider, OpenAIApiProvider, OpenCodeGoProvider, OpenCodeProvider,
+    OpenRouterProvider, PerplexityProvider, PiProvider, PoeProvider, QoderProvider,
+    QwenCloudProvider, RaycastProvider, ReplicateProvider, SailResearchProvider, SakanaProvider,
+    SofyaProvider, StepFunProvider, Sub2ApiProvider, T3ChatProvider, TinyApiProvider,
+    TypeSafeProvider, V0Provider, VeniceProvider, VercelProvider, VertexAIProvider, WarpProvider,
+    WayfinderProvider, WindsurfProvider, XKiroProvider, XaiProvider, XapiProvider, ZaiProvider,
     ZedProvider, ZenMuxProvider, ZoomMateProvider,
+};
+use crate::providers::{
+    AiHubMixProvider, BaiProvider, GeminiApiProvider, GeminiAppsProvider, OrcaRouterProvider,
 };
 
 /// Instantiate the concrete [`Provider`] implementation for a given [`ProviderId`].
@@ -59,8 +65,6 @@ pub fn instantiate(id: ProviderId) -> Box<dyn Provider> {
         ProviderId::Pi => Box::new(PiProvider::new()),
         ProviderId::Cursor => Box::new(CursorProvider::new()),
         ProviderId::Gemini => Box::new(GeminiProvider::new()),
-        ProviderId::GeminiApps => Box::new(GeminiAppsProvider::new()),
-        ProviderId::GeminiApi => Box::new(GeminiApiProvider::new()),
         ProviderId::Copilot => Box::new(CopilotProvider::new()),
         ProviderId::Antigravity => Box::new(AntigravityProvider::new()),
         ProviderId::AtlasCloud => Box::new(AtlasCloudProvider::new()),
@@ -148,7 +152,27 @@ pub fn instantiate(id: ProviderId) -> Box<dyn Provider> {
         ProviderId::Xapi => Box::new(XapiProvider::new()),
         ProviderId::Fireworks => Box::new(FireworksProvider::new()),
         ProviderId::Meta => Box::new(MetaProvider::new()),
+        ProviderId::Muse => Box::new(MuseProvider::new()),
+        ProviderId::Nous => Box::new(NousProvider::new()),
+        ProviderId::Hyper => Box::new(HyperProvider::new()),
+        ProviderId::GitKraken => Box::new(GitKrakenProvider::new()),
+        ProviderId::Bifrost => Box::new(BifrostProvider::new()),
+        ProviderId::Aixy => Box::new(AixyProvider::new()),
+        ProviderId::LLMMan => Box::new(LLMManProvider::new()),
+        ProviderId::DevPass => Box::new(DevPassProvider::new()),
+        ProviderId::XKiro => Box::new(XKiroProvider::new()),
+        ProviderId::Raycast => Box::new(RaycastProvider::new()),
+        ProviderId::Vercel => Box::new(VercelProvider::new()),
+        ProviderId::Cosmic => Box::new(CosmicProvider::new()),
+        ProviderId::Aerostack => Box::new(AerostackProvider::new()),
+        ProviderId::Parallel => Box::new(ParallelProvider::new()),
+        ProviderId::Fal => Box::new(FalProvider::new()),
+        ProviderId::Flora => Box::new(FloraProvider::new()),
+        ProviderId::FutureAgi => Box::new(FutureAgiProvider::new()),
+        ProviderId::Munito => Box::new(MunitoProvider::new()),
         ProviderId::OrcaRouter => Box::new(OrcaRouterProvider::new()),
+        ProviderId::GeminiApps => Box::new(GeminiAppsProvider::new()),
+        ProviderId::GeminiApi => Box::new(GeminiApiProvider::new()),
         ProviderId::AiHubMix => Box::new(AiHubMixProvider::new()),
         ProviderId::Bai => Box::new(BaiProvider::new()),
     }
@@ -271,11 +295,11 @@ pub fn pace_capability(id: ProviderId) -> ProviderPaceCapability {
         | ProviderId::Flora
         | ProviderId::FutureAgi
         | ProviderId::Munito
-        | ProviderId::Soniox
-        | ProviderId::ClaudePlatform
-        | ProviderId::TraeCn
-        | ProviderId::Chatbox
-        | ProviderId::Abliteration => ProviderPaceCapability::UNSUPPORTED,
+        | ProviderId::OrcaRouter
+        | ProviderId::GeminiApps
+        | ProviderId::GeminiApi
+        | ProviderId::AiHubMix
+        | ProviderId::Bai => ProviderPaceCapability::UNSUPPORTED,
     }
 }
 
@@ -396,11 +420,11 @@ pub fn limit_reset_policy(id: ProviderId) -> ProviderLimitResetPolicy {
         | ProviderId::Flora
         | ProviderId::FutureAgi
         | ProviderId::Munito
-        | ProviderId::Soniox
-        | ProviderId::ClaudePlatform
-        | ProviderId::TraeCn
-        | ProviderId::Chatbox
-        | ProviderId::Abliteration => ProviderLimitResetPolicy::DEFAULT,
+        | ProviderId::OrcaRouter
+        | ProviderId::GeminiApps
+        | ProviderId::GeminiApi
+        | ProviderId::AiHubMix
+        | ProviderId::Bai => ProviderLimitResetPolicy::DEFAULT,
     }
 }
 
@@ -521,11 +545,11 @@ pub(crate) fn cost_cli_extension_for(id: ProviderId) -> Option<&'static dyn Cost
         | ProviderId::Flora
         | ProviderId::FutureAgi
         | ProviderId::Munito
-        | ProviderId::Soniox
-        | ProviderId::ClaudePlatform
-        | ProviderId::TraeCn
-        | ProviderId::Chatbox
-        | ProviderId::Abliteration => None,
+        | ProviderId::OrcaRouter
+        | ProviderId::GeminiApps
+        | ProviderId::GeminiApi
+        | ProviderId::AiHubMix
+        | ProviderId::Bai => None,
     }
 }
 

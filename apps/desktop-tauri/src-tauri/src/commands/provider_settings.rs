@@ -313,6 +313,20 @@ fn cookie_source_provider(provider_id: &str) -> Option<codexbar::core::ProviderI
         "sakana" => ProviderId::Sakana,
         "notion" => ProviderId::Notion,
         "grok" => ProviderId::Grok,
+        "muse" => ProviderId::Muse,
+        "replicate" => ProviderId::Replicate,
+        "raycast" => ProviderId::Raycast,
+        "helmcode" => ProviderId::Helmcode,
+        "typesafe" => ProviderId::TypeSafe,
+        "hyper" => ProviderId::Hyper,
+        "groq" => ProviderId::Groq,
+        "workbuddy" => ProviderId::WorkBuddy,
+        "museai" => ProviderId::MuseAI,
+        "lithosai" => ProviderId::LithosAI,
+        "langdock" => ProviderId::Langdock,
+        "tinyapi" => ProviderId::TinyApi,
+        "xapi" => ProviderId::Xapi,
+        "parallel" => ProviderId::Parallel,
         "orcarouter" => ProviderId::OrcaRouter,
         "bai" => ProviderId::Bai,
         _ => return None,
@@ -485,30 +499,22 @@ fn litellm_workspace_change_allowed(
 #[cfg(test)]
 mod tests {
     use codexbar::core::ProviderId;
-    use codexbar::settings::Language;
 
-    use super::{
-        cookie_source_options_for, cookie_source_provider, litellm_workspace_change_allowed,
-        workspace_provider,
-    };
+    use super::{gateway_provider, litellm_workspace_change_allowed, workspace_provider};
 
     #[test]
-    fn bai_exposes_standard_browser_session_cookie_sources() {
-        assert_eq!(cookie_source_provider("bai"), Some(ProviderId::Bai));
-        let options = cookie_source_options_for("bai", Language::English);
+    fn muse_exposes_cookie_source_and_browser_team_settings() {
+        assert_eq!(workspace_provider("muse"), Some(ProviderId::Muse));
         assert_eq!(
-            options
-                .iter()
-                .map(|option| option.value.as_str())
-                .collect::<Vec<_>>(),
-            vec!["auto", "manual"]
+            super::cookie_source_provider("muse"),
+            Some(ProviderId::Muse)
         );
-        assert!(
-            options[0]
-                .description
-                .as_deref()
-                .is_some_and(|text| text.contains("Browser Bridge"))
-        );
+        let values: Vec<String> =
+            super::cookie_source_options_for("muse", codexbar::settings::Language::English)
+                .into_iter()
+                .map(|option| option.value)
+                .collect();
+        assert_eq!(values, ["auto", "manual", "off"]);
     }
 
     #[test]
@@ -1016,37 +1022,9 @@ pub fn cookie_source_options_for(provider_id: &str, lang: Language) -> Vec<Cooki
             cookie_option(lang, "manual", None),
             cookie_option(lang, "off", None),
         ],
-        "orcarouter" => vec![
-            cookie_option(
-                lang,
-                "auto",
-                "Uses a logged-in local Chromium session (CDP when available, then browser cookies).",
-                "",
-                None,
-            ),
-            cookie_option(
-                lang,
-                "manual",
-                "",
-                "Paste a Cookie header from www.orcarouter.ai.",
-                None,
-            ),
-        ],
-        "bai" => vec![
-            cookie_option(
-                lang,
-                "auto",
-                "Uses the CodexBar Browser Bridge in the signed-in chat.b.ai page. Cookies and account tokens stay inside the browser.",
-                "",
-                None,
-            ),
-            cookie_option(
-                lang,
-                "manual",
-                "",
-                "Paste a Cookie header from a chat.b.ai request.",
-                None,
-            ),
+        "orcarouter" | "bai" => vec![
+            cookie_option(lang, "auto", None),
+            cookie_option(lang, "manual", None),
         ],
         _ => Vec::new(),
     }

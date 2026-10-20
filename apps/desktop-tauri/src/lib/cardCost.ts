@@ -133,6 +133,19 @@ export function cardCostSection(
     };
   }
 
+  // An uncapped spend can coexist with a prepaid wallet. Showing only the
+  // balance would hide real consumption (OrcaRouter, for example).
+  if (cost.balance != null && cost.used > 0) {
+    return {
+      title: `${t("DetailCostTitle")} — ${periodLabel(cost.period, t("CostPeriodThisMonth"), t)}`,
+      spendLine: `${t("DetailCostUsed")}: ${money(cost.used, cost.formattedUsed)}`,
+      percentUsed: null,
+      percentLine: null,
+      balanceLine: style !== "compact" ? balanceText(cost.balance) : null,
+      inline: false,
+    };
+  }
+
   const inline = (spendLine: string): CardCostSection => ({
     title: title("ExtraUsage"),
     spendLine,

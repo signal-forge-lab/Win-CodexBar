@@ -30,6 +30,8 @@ fn for_provider_table_is_pinned() {
 }
 
 const EXPECTED_SUPPORT_ROWS: &[&str] = &[
+    "AiHubMix|Manage keys|Store labeled AIHubMix Manage keys.|AIHubMix Manage key|env:AIHUBMIX_MANAGE_KEY|false|None",
+    "OrcaRouter|API keys|Store labeled OrcaRouter API keys.|OrcaRouter API key|env:ORCAROUTER_API_KEY|false|None",
     "Claude|Session tokens|Store Claude sessionKey cookies for settings-page usage. OAuth tokens are kept as a legacy fallback.|Paste sessionKey value or Cookie: sessionKey=...|cookie|true|Some(\"sessionKey\")",
     "Zai|API tokens|Stored locally in token-accounts.json. Team usage can use workspace_id as organization|project.|Paste token...|env:Z_AI_API_KEY|false|None",
     "Cursor|Session tokens|Store multiple Cursor Cookie headers.|Cookie: ...|cookie|true|None",

@@ -438,23 +438,23 @@ Munito cli=munito display="Munito" cookie=None color=#702CF6 deprecated=false bl
   map=["munito"]
   metadata=ProviderMetadata { id: Munito, display_name: "Munito", session_label: "Today", weekly_label: "This month", supports_opus: false, supports_credits: false, default_enabled: false, is_primary: false, dashboard_url: Some("https://console.munito.ai"), status_page_url: None, tertiary_label_key: None }
   sources=[Auto, OAuth] oauth=false web=false cli=false
-ClaudePlatform cli=claudeplatform display="Claude Platform" cookie=Some("platform.claude.com") color=#CC7C5E deprecated=false blocking=None
-  map=["claude-platform", "claudeplatform"]
-  metadata=ProviderMetadata { id: ClaudePlatform, display_name: "Claude Platform", session_label: "API credit", weekly_label: "Purchased credit", supports_opus: false, supports_credits: false, default_enabled: false, is_primary: false, dashboard_url: Some("https://platform.claude.com/settings/billing"), status_page_url: Some("https://status.claude.com/"), tertiary_label_key: None }
+OrcaRouter cli=orcarouter display="OrcaRouter" cookie=Some("orcarouter.ai") color=#0EA5E9 deprecated=false blocking=None
+  map=["orcarouter"]
+  metadata=ProviderMetadata { id: OrcaRouter, display_name: "OrcaRouter", session_label: "Workspace usage", weekly_label: "Spend limit", supports_opus: false, supports_credits: true, default_enabled: false, is_primary: false, dashboard_url: Some("https://www.orcarouter.ai/console"), status_page_url: None, tertiary_label_key: None }
+  sources=[Auto, OAuth, Web] oauth=false web=true cli=false
+GeminiApps cli=geminiapps display="Gemini Apps" cookie=None color=#8B5CF6 deprecated=false blocking=None
+  map=["geminiapps"]
+  metadata=ProviderMetadata { id: GeminiApps, display_name: "Gemini Apps", session_label: "Current usage", weekly_label: "Weekly limit", supports_opus: false, supports_credits: false, default_enabled: false, is_primary: false, dashboard_url: Some("https://gemini.google.com/usage"), status_page_url: None, tertiary_label_key: None }
   sources=[Auto, Web] oauth=false web=true cli=false
-Soniox cli=soniox display="Soniox" cookie=None color=#253772 deprecated=false blocking=None
-  map=["soniox"]
-  metadata=ProviderMetadata { id: Soniox, display_name: "Soniox", session_label: "Monthly budget", weekly_label: "Usage", supports_opus: false, supports_credits: false, default_enabled: false, is_primary: false, dashboard_url: Some("https://console.soniox.com"), status_page_url: Some("https://status.soniox.com"), tertiary_label_key: None }
-  sources=[Auto, OAuth] oauth=false web=false cli=false
-TraeCn cli=traecn display="Trae CN" cookie=Some("api.trae.cn") color=#4D7CFE deprecated=false blocking=None
-  map=["trae-cn", "traecn"]
-  metadata=ProviderMetadata { id: TraeCn, display_name: "Trae CN", session_label: "Usage", weekly_label: "Window", supports_opus: false, supports_credits: false, default_enabled: false, is_primary: false, dashboard_url: Some("https://www.trae.cn/dashboard#usage"), status_page_url: None, tertiary_label_key: None }
+GeminiApi cli=gemini-api display="Gemini API" cookie=None color=#4285F4 deprecated=false blocking=None
+  map=["gemini-api"]
+  metadata=ProviderMetadata { id: GeminiApi, display_name: "Gemini API", session_label: "Monthly spend cap", weekly_label: "Spend", supports_opus: false, supports_credits: true, default_enabled: false, is_primary: false, dashboard_url: Some("https://aistudio.google.com/spend"), status_page_url: Some("https://status.cloud.google.com"), tertiary_label_key: None }
+  sources=[Auto] oauth=false web=false cli=false
+AiHubMix cli=aihubmix display="AIHubMix" cookie=None color=#38BDF8 deprecated=false blocking=None
+  map=["aihubmix"]
+  metadata=ProviderMetadata { id: AiHubMix, display_name: "AIHubMix", session_label: "Credit balance", weekly_label: "Account", supports_opus: false, supports_credits: true, default_enabled: false, is_primary: false, dashboard_url: Some("https://console.aihubmix.com/topup"), status_page_url: None, tertiary_label_key: None }
   sources=[Auto, Web] oauth=false web=true cli=false
-Chatbox cli=chatbox display="Chatbox AI" cookie=None color=#228BE6 deprecated=false blocking=None
-  map=["chatbox"]
-  metadata=ProviderMetadata { id: Chatbox, display_name: "Chatbox AI", session_label: "Plan", weekly_label: "Top-up credits", supports_opus: false, supports_credits: false, default_enabled: false, is_primary: false, dashboard_url: Some("https://chatboxai.app"), status_page_url: None, tertiary_label_key: None }
-  sources=[Auto, OAuth] oauth=false web=false cli=false
-Abliteration cli=abliteration display="abliteration.ai" cookie=None color=#1B1B1B deprecated=false blocking=None
-  map=["abliteration"]
-  metadata=ProviderMetadata { id: Abliteration, display_name: "abliteration.ai", session_label: "Credits", weekly_label: "Usage", supports_opus: false, supports_credits: false, default_enabled: false, is_primary: false, dashboard_url: Some("https://abliteration.ai"), status_page_url: None, tertiary_label_key: None }
-  sources=[Auto, OAuth] oauth=false web=false cli=false
+Bai cli=bai display="b.ai" cookie=Some("chat.b.ai") color=#6366F1 deprecated=false blocking=None
+  map=["bai"]
+  metadata=ProviderMetadata { id: Bai, display_name: "b.ai", session_label: "Funded credits", weekly_label: "Purchased credits", supports_opus: false, supports_credits: true, default_enabled: false, is_primary: false, dashboard_url: Some("https://chat.b.ai/usage"), status_page_url: None, tertiary_label_key: None }
+  sources=[Auto, Web] oauth=false web=true cli=false

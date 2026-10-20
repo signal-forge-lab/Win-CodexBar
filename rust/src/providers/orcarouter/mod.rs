@@ -58,6 +58,7 @@ impl OrcaRouterProvider {
                 is_primary: false,
                 dashboard_url: Some(ORCA_DASHBOARD_URL),
                 status_page_url: None,
+                tertiary_label_key: None,
             },
         }
     }

@@ -282,22 +282,15 @@ impl TokenAccountSupport {
                 )
                 .with_cookie_name("kimi-auth")
             }),
-            ProviderId::OrcaRouter => Some(TokenAccountSupport {
-                title: "API keys",
-                subtitle: "Store multiple OrcaRouter API keys.",
-                placeholder: "ORCAROUTER_API_KEY from orcarouter.ai",
-                injection: TokenInjection::Environment {
-                    key: "ORCAROUTER_API_KEY".to_string(),
-                },
-                requires_manual_cookie_source: false,
-                cookie_name: None,
-            }),
-            ProviderId::Copilot => Some(TokenAccountSupport {
-                title: "GitHub accounts",
-                subtitle: "Store GitHub OAuth tokens for Copilot plan usage.",
-                placeholder: "Sign in with GitHub or paste a GitHub OAuth token...",
-                injection: TokenInjection::Environment {
-                    key: "GITHUB_TOKEN".to_string(),
+            ProviderId::Doubao => Some(Self::api_key(
+                "Ark API keys",
+                "ARK_API_KEY",
+                "Store labeled Volcengine Ark API keys.",
+                "Ark API key",
+            )),
+            ProviderId::OpenCodeGo => Some(Self {
+                injection: TokenInjection::EnvironmentOrCookie {
+                    key: "OPENCODE_API_KEY".to_string(),
                 },
                 ..Self::api_key(
                     "API keys or sessions",
@@ -320,12 +313,25 @@ impl TokenAccountSupport {
                 "Store multiple IBM Bob API keys.",
                 "Paste API key…",
             )),
+            ProviderId::OrcaRouter => Some(Self::api_key(
+                "API keys",
+                "ORCAROUTER_API_KEY",
+                "Store labeled OrcaRouter API keys.",
+                "OrcaRouter API key",
+            )),
+            ProviderId::AiHubMix => Some(Self::api_key(
+                "Manage keys",
+                "AIHUBMIX_MANAGE_KEY",
+                "Store labeled AIHubMix Manage keys.",
+                "AIHubMix Manage key",
+            )),
             // These providers don't support token accounts
             ProviderId::Codex
-            | ProviderId::Pi
-            | ProviderId::Gemini
             | ProviderId::GeminiApps
             | ProviderId::GeminiApi
+            | ProviderId::Bai
+            | ProviderId::Pi
+            | ProviderId::Gemini
             | ProviderId::Antigravity
             | ProviderId::Kiro
             | ProviderId::VertexAI
@@ -364,8 +370,37 @@ impl TokenAccountSupport {
             | ProviderId::QwenCloud
             | ProviderId::Fireworks
             | ProviderId::Meta
-            | ProviderId::AiHubMix
-            | ProviderId::Bai => None,
+            | ProviderId::Nous
+            | ProviderId::Muse
+            | ProviderId::AtlasCloud
+            | ProviderId::Hyper
+            | ProviderId::GitKraken
+            | ProviderId::Bifrost
+            | ProviderId::LLMMan
+            | ProviderId::DevPass
+            | ProviderId::XKiro
+            | ProviderId::Raycast
+            | ProviderId::Vercel
+            | ProviderId::Synthetic
+            | ProviderId::ClawRouter
+            | ProviderId::Langdock
+            | ProviderId::LithosAI
+            | ProviderId::Linkup
+            | ProviderId::MuseAI
+            | ProviderId::WorkBuddy
+            | ProviderId::SailResearch
+            | ProviderId::Sofya
+            | ProviderId::TinyApi
+            | ProviderId::Xapi
+            | ProviderId::Tavily
+            | ProviderId::Exa
+            | ProviderId::Cosmic
+            | ProviderId::Aerostack
+            | ProviderId::Parallel
+            | ProviderId::Fal
+            | ProviderId::Flora
+            | ProviderId::FutureAgi
+            | ProviderId::Munito => None,
         }
     }
 

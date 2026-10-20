@@ -15,27 +15,8 @@ import UpdateBanner from "../components/UpdateBanner";
 import ProviderGrid from "../components/ProviderGrid";
 import PanelResizeHandle from "../components/PanelResizeHandle";
 import AgentSessions from "../components/AgentSessions";
-import { hasSuccessfulClaudeCliQuota } from "../lib/claudeAccountActions";
-
-/** Provider IDs that have a dashboard URL in the backend */
-const HAS_DASHBOARD = new Set([
-  "abacus", "alibaba", "alibabatokenplan", "amp", "augment",
-  "azureopenai", "bedrock", "claude", "codex", "codebuff",
-  "aiand", "commandcode", "copilot", "crof", "crossmodel", "cursor", "deepgram", "deepinfra", "deepseek", "zenmux", "clinepass", "longcat", "neuralwatt", "zoommate",
-  "doubao", "elevenlabs", "factory", "gemini", "geminiapps", "gemini-api", "grok", "groq",
-  "infini", "jetbrains", "kilo", "kimi", "kimik2", "kiro", "manus",
-  "mimo", "minimax", "mistral", "nanogpt", "notion", "ollama", "openaiapi",
-  "opencode", "opencodego", "openrouter", "orcarouter", "aihubmix", "bai", "perplexity", "qoder", "codebuddy", "sakana", "stepfun",
-  "t3chat", "venice", "vertexai", "warp", "windsurf",
-  "xai", "zai", "fireworks", "meta",
-]);
-/** Provider IDs that have a status page URL in the backend */
-const HAS_STATUS_PAGE = new Set([
-  "alibabatokenplan", "amp", "augment", "azureopenai", "bedrock",
-  "claude", "codex", "copilot", "deepgram", "deepinfra", "deepseek", "zenmux", "clinepass", "longcat", "neuralwatt", "zoommate", "elevenlabs",
-  "gemini", "gemini-api", "grok", "groq", "kiro", "mistral", "openaiapi",
-  "openrouter", "vertexai", "windsurf", "xai",
-]);
+import { accentSelectionStyle } from "../lib/menuSelection";
+import { filterUsageSpendSummaryForOverview } from "../lib/usageSpendSharing";
 
 /**
  * Tray popover surface — two modes like macOS CodexBar:

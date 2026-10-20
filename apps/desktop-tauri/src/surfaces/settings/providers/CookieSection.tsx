@@ -16,7 +16,8 @@ import type {
 interface Props {
   providerId: string;
   cookieDomain: string | null;
-  allowBrowserImport?: boolean;
+  /** Called after the stored cookie changes so the detail pane can refresh. */
+  onChanged?: () => void;
 }
 
 function cookiePlaceholder(
@@ -36,11 +37,7 @@ function cookiePlaceholder(
  * Per-provider browser cookie management. Renders nothing for providers
  * that do not have a cookieDomain (i.e. don't authenticate via web cookies).
  */
-export function CookieSection({
-  providerId,
-  cookieDomain,
-  allowBrowserImport = true,
-}: Props) {
+export function CookieSection({ providerId, cookieDomain, onChanged }: Props) {
   const { t } = useLocale();
   const [saved, setSaved] = useState<CookieInfoBridge | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -82,13 +79,8 @@ export function CookieSection({
   }, [reload, cookieDomain]);
 
   useEffect(() => {
-    if (cookieDomain === null || !allowBrowserImport) {
-      setBrowsers([]);
-      setBrowsersLoaded(true);
-      setBrowserType("");
-      return;
-    }
-    listDetectedBrowsers()
+    if (cookieDomain === null) return;
+    listDetectedBrowsers(providerId)
       .then((list) => {
         setBrowsers(list);
         setBrowsersLoaded(true);
@@ -98,7 +90,7 @@ export function CookieSection({
         // A failed lookup says nothing about installed browsers, so the
         // empty-state hint stays hidden.
       });
-  }, [cookieDomain, allowBrowserImport]);
+  }, [cookieDomain, providerId]);
 
   if (cookieDomain === null) return null;
   if (!loaded) return null;
@@ -187,7 +179,7 @@ export function CookieSection({
         <p className="credential-empty">{t("BrowserCookieNoneSaved")}</p>
       )}
 
-      {allowBrowserImport && browsersLoaded && browsers.length > 0 && (
+      {browsersLoaded && browsers.length > 0 && (
         <>
           {importError && (
             <div className="settings-status settings-status--error">

@@ -73,6 +73,7 @@ impl BaiProvider {
                 is_primary: false,
                 dashboard_url: Some(DASHBOARD_URL),
                 status_page_url: None,
+                tertiary_label_key: None,
             },
         }
     }

@@ -77,7 +77,7 @@ test('b.ai refresh reports server fetch failure to the extension', async () => {
   });
   await flushAsyncWork();
 
-  assert.deepEqual(posted, [{
+  assert.deepEqual(JSON.parse(JSON.stringify(posted)), [{
     type: 'CODEXBAR_BAI_USAGE_REFRESH_RESULT',
     ok: false,
     reason: 'server'
@@ -95,7 +95,7 @@ test('b.ai refresh reports success after publishing a fresh snapshot', async () 
 
   assert.equal(posted.length, 2);
   assert.equal(posted[0].type, 'CODEXBAR_BAI_USAGE_SNAPSHOT');
-  assert.deepEqual(posted[1], {
+  assert.deepEqual(JSON.parse(JSON.stringify(posted[1])), {
     type: 'CODEXBAR_BAI_USAGE_REFRESH_RESULT',
     ok: true,
     reason: null

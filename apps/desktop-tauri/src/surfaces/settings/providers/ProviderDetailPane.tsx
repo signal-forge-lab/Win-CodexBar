@@ -560,17 +560,8 @@ export function ProviderDetailPane({
 
       <AccentColorSection
         providerId={detail.id}
-        cookieDomain={
-          detail.id === "bai" && detail.cookieSource !== "manual"
-            ? null
-            : cookieDomain
-        }
-        allowBrowserImport={detail.id !== "bai"}
-      />
-      <ChartsSection
-        providerId={detail.id}
-        accountEmail={detail.email}
-        accentColor={providerAccentColors[detail.id]}
+        accentColor={providerAccentColors[detail.id] ?? null}
+        disabled={settingsDisabled}
         t={t}
         onChange={onSettingsChange}
       />

@@ -62,6 +62,7 @@ impl GeminiApiProvider {
                 is_primary: false,
                 dashboard_url: Some("https://aistudio.google.com/spend"),
                 status_page_url: Some("https://status.cloud.google.com"),
+                tertiary_label_key: None,
             },
         }
     }

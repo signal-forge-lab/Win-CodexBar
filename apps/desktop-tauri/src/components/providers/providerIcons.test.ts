@@ -2,23 +2,23 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { TEST_PROVIDER_CATALOG } from "../../test/providerCatalog";
 import { loadStyles, loadStylesheet, ruleBlock } from "../../test/styles";
-import { PROVIDER_ICON_REGISTRY, brandColorOnDark, providerBarAccent } from "./providerIcons";
+import { PROVIDER_ICON_REGISTRY, brandColorOnDark, getProviderIcon, providerBarAccent } from "./providerIcons";
 
 // Repository root, from apps/desktop-tauri/src/components/providers.
 const REPO_ROOT = import.meta.dirname + "/../../../../../";
 
 /**
  * The `spec(P::X, "cli", "Display", "#RRGGBB")` rows of the Rust provider spec
- * table in `rust/src/core/provider/spec.rs`, keyed by the lowercased variant
- * name (which is the registry id for every provider).
+ * table in `rust/src/core/provider/spec.rs`, keyed by the canonical CLI id.
+ * Variant names are not always the same as CLI ids (e.g. GeminiApi/gemini-api).
  */
 function rustBrandColors(): Map<string, string> {
   const source = readFileSync(REPO_ROOT + "rust/src/core/provider/spec.rs", "utf8");
   const rows = new Map<string, string>();
   for (const match of source.matchAll(
-    /spec\(\s*P::(\w+),\s*"[^"]*",\s*"[^"]*",\s*"(#[0-9A-Fa-f]{6})"/g,
+    /spec\(\s*P::\w+,\s*"([^"]+)",\s*"[^"]*",\s*"(#[0-9A-Fa-f]{6})"/g,
   )) {
-    rows.set(match[1].toLowerCase(), match[2].toLowerCase());
+    rows.set(match[1], match[2].toLowerCase());
   }
   return rows;
 }
@@ -225,9 +225,10 @@ describe("provider icon registry", () => {
   it("matches the Rust brand_color table for every provider", () => {
     const rust = rustBrandColors();
     expect(rust.size).toBeGreaterThan(0);
-    expect([...rust.keys()].sort()).toEqual(Object.keys(PROVIDER_ICON_REGISTRY).sort());
+    // UI registry keys may normalize CLI ids (qwen-cloud -> qwencloud).
+    expect(rust.size).toBe(Object.keys(PROVIDER_ICON_REGISTRY).length);
     for (const [id, color] of rust) {
-      expect(PROVIDER_ICON_REGISTRY[id]?.brandColor.toLowerCase(), id).toBe(color);
+      expect(getProviderIcon(id).brandColor.toLowerCase(), id).toBe(color);
     }
   });
 
