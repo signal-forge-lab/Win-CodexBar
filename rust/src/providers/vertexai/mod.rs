@@ -13,12 +13,77 @@ mod token_refresher;
 pub use token_refresher::{RefreshError, VertexAIOAuthCredentials, VertexAITokenRefresher};
 
 use async_trait::async_trait;
+use chrono::{DateTime, Datelike, Utc};
 use std::path::PathBuf;
 
 use crate::core::{
-    FetchContext, Provider, ProviderError, ProviderFetchResult, ProviderId, RateWindow, SourceMode,
-    UsageSnapshot,
+    CostSnapshot, FetchContext, Provider, ProviderError, ProviderFetchResult, ProviderId,
+    RateWindow, SourceMode, UsageSnapshot,
 };
+
+/// Sanitized, project-scoped Google Cloud Budget Pub/Sub observation, produced
+/// by the optional local dsh-quota-policy budget collector. The browser login
+/// cookie, OAuth token, billing account ID and raw notification never enter
+/// this file. A stale reading is NOT a zero-percent budget.
+fn parse_budget_observation(
+    raw: &str,
+    project_id: &str,
+    now: DateTime<Utc>,
+) -> Option<ProviderFetchResult> {
+    let value: serde_json::Value = serde_json::from_str(raw).ok()?;
+    if value.get("version")?.as_u64()? != 1
+        || value.get("provider")?.as_str()? != "vertex-ai"
+        || value.get("source")?.as_str()? != "google-cloud-budget-pubsub"
+        || value.get("scope")?.as_str()? != "single_project"
+        || value.get("projectId")?.as_str()? != project_id
+        || value.get("live_eligibility")?.as_bool()? != false
+    {
+        return None;
+    }
+    let observed = DateTime::<Utc>::from_timestamp(value.get("observed_at")?.as_i64()?, 0)?;
+    let age = now.signed_duration_since(observed).num_seconds();
+    if !(-60..=48 * 3600).contains(&age) {
+        return None;
+    }
+    let period = DateTime::parse_from_rfc3339(value.get("period_start")?.as_str()?)
+        .ok()?
+        .with_timezone(&Utc);
+    if period.year() != now.year() || period.month() != now.month() || period.day() > 2 {
+        return None;
+    }
+    let currency = value.get("currency")?.as_str()?;
+    if !matches!(currency, "JPY" | "USD" | "EUR" | "GBP") {
+        return None;
+    }
+    let used = value.get("used")?.as_f64()?;
+    let limit = value.get("limit")?.as_f64()?;
+    if !used.is_finite() || used < 0.0 || !limit.is_finite() || limit <= 0.0 {
+        return None;
+    }
+    let mut usage = UsageSnapshot::new(RateWindow::new(used / limit * 100.0))
+        .with_login_method("Vertex AI: Cloud Billing budget (delayed)");
+    usage.updated_at = observed;
+    let mut cost = CostSnapshot::new(used, currency, "Monthly").with_limit(limit);
+    cost.updated_at = observed;
+    cost.always_visible = true;
+    Some(
+        ProviderFetchResult::new(usage, "billing-budget")
+            .with_cost(cost)
+            .with_non_authoritative_pace(),
+    )
+}
+
+fn read_budget_observation(project_id: &str) -> Option<ProviderFetchResult> {
+    let local = std::env::var_os("LOCALAPPDATA")?;
+    let path = PathBuf::from(local)
+        .join("CodexBar")
+        .join("vertex-ai-budget-observation.json");
+    if std::fs::metadata(&path).ok()?.len() > 32 * 1024 {
+        return None;
+    }
+    let text = std::fs::read_to_string(path).ok()?;
+    parse_budget_observation(&text, project_id, Utc::now())
+}
 
 /// Vertex AI provider
 #[derive(Default)]
@@ -56,8 +121,19 @@ impl VertexAIProvider {
 
     /// Find gcloud CLI
     fn which_gcloud() -> Option<PathBuf> {
+        #[cfg(target_os = "windows")]
+        let per_user = std::env::var_os("LOCALAPPDATA").map(|root| {
+            PathBuf::from(root)
+                .join("Google")
+                .join("Cloud SDK")
+                .join("google-cloud-sdk")
+                .join("bin")
+                .join("gcloud.cmd")
+        });
         let possible_paths = [
             which::which("gcloud").ok(),
+            #[cfg(target_os = "windows")]
+            per_user,
             #[cfg(target_os = "windows")]
             Some(PathBuf::from(
                 "C:\\Program Files (x86)\\Google\\Cloud SDK\\google-cloud-sdk\\bin\\gcloud.cmd",
@@ -202,8 +278,10 @@ impl VertexAIProvider {
         } else {
             // Preserve the existing non-transport fallback for HTTP responses;
             // only request transport failures reach last-good retention.
-            Ok(UsageSnapshot::new(RateWindow::new(0.0))
-                .with_login_method(format!("Vertex AI ({})", project_id)))
+            Ok(
+                UsageSnapshot::new(RateWindow::informational("Billing not observed"))
+                    .with_login_method(format!("Vertex AI ({})", project_id)),
+            )
         }
     }
 
@@ -211,6 +289,31 @@ impl VertexAIProvider {
         // Check GOOGLE_CLOUD_PROJECT env var
         if let Ok(project) = std::env::var("GOOGLE_CLOUD_PROJECT") {
             return Ok(project);
+        }
+
+        // Current Cloud SDK stores named configurations under
+        // %APPDATA%/gcloud/configurations rather than a root properties file.
+        // Ask the CLI for the active project before consulting legacy paths.
+        if let Some(gcloud) = Self::which_gcloud() {
+            #[cfg(windows)]
+            const CREATE_NO_WINDOW: u32 = 0x08000000;
+            let mut cmd = tokio::process::Command::new(gcloud);
+            cmd.args(["config", "get-value", "project"]);
+            #[cfg(windows)]
+            cmd.creation_flags(CREATE_NO_WINDOW);
+            if let Ok(output) = cmd.output().await
+                && output.status.success()
+            {
+                let project = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                if !project.is_empty()
+                    && project != "(unset)"
+                    && project
+                        .bytes()
+                        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+                {
+                    return Ok(project);
+                }
+            }
         }
 
         // Try to read from gcloud config
@@ -250,7 +353,7 @@ impl VertexAIProvider {
             .and_then(|v| v.as_str())
             .unwrap_or(project_id);
 
-        let usage = UsageSnapshot::new(RateWindow::new(0.0))
+        let usage = UsageSnapshot::new(RateWindow::informational("Billing not observed"))
             .with_login_method(format!("Vertex AI ({})", project_name));
 
         Ok(usage)
@@ -272,7 +375,8 @@ impl VertexAIProvider {
                 "Vertex AI (installed)".to_string()
             };
 
-            let usage = UsageSnapshot::new(RateWindow::new(0.0)).with_login_method(&label);
+            let usage = UsageSnapshot::new(RateWindow::informational("Billing not observed"))
+                .with_login_method(&label);
             Ok(usage)
         } else {
             Err(ProviderError::NotInstalled("gcloud not found".to_string()))
@@ -307,6 +411,12 @@ impl Provider for VertexAIProvider {
     async fn fetch_usage(&self, ctx: &FetchContext) -> Result<ProviderFetchResult, ProviderError> {
         tracing::debug!("Fetching Vertex AI usage");
 
+        if matches!(ctx.source_mode, SourceMode::Auto | SourceMode::Web)
+            && let Ok(project) = self.get_project_id().await
+            && let Some(result) = read_budget_observation(&project)
+        {
+            return Ok(result);
+        }
         match ctx.source_mode {
             SourceMode::Auto => {
                 match self.fetch_via_web().await {
@@ -338,6 +448,51 @@ impl Provider for VertexAIProvider {
 mod tests {
     use super::*;
     use crate::core::LastGoodFailurePolicy;
+
+    #[test]
+    fn project_scoped_budget_observation_supports_spend_and_limit() {
+        let now = DateTime::parse_from_rfc3339("2026-10-29T13:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc);
+        let value = serde_json::json!({
+            "version": 1,
+            "provider": "vertex-ai",
+            "source": "google-cloud-budget-pubsub",
+            "scope": "single_project",
+            "projectId": "sample-project-123",
+            "live_eligibility": false,
+            "observed_at": now.timestamp() - 1200,
+            "period_start": "2026-10-01T08:00:00Z",
+            "currency": "JPY",
+            "used": 420.0,
+            "limit": 1500.0
+        });
+        let raw = value.to_string();
+        let result = parse_budget_observation(&raw, "sample-project-123", now).unwrap();
+        let cost = result.cost.unwrap();
+        assert_eq!(cost.used, 420.0);
+        assert_eq!(cost.limit, Some(1500.0));
+        assert_eq!(cost.currency_code, "JPY");
+        assert!(!result.pace_authoritative);
+        assert!(parse_budget_observation(&raw, "different-project-12", now).is_none());
+        let stale = now + chrono::Duration::hours(50);
+        assert!(parse_budget_observation(&raw, "sample-project-123", stale).is_none());
+        assert!(
+            parse_budget_observation(&raw, "sample-project-123", now - chrono::Duration::days(31))
+                .is_none()
+        );
+        let invalid = value
+            .as_object()
+            .unwrap()
+            .iter()
+            .map(|(key, val)| (key.to_string(), val.clone()))
+            .collect::<serde_json::Map<String, serde_json::Value>>();
+        let mut invalid = serde_json::Value::Object(invalid);
+        invalid["used"] = serde_json::json!(-1);
+        assert!(
+            parse_budget_observation(&invalid.to_string(), "sample-project-123", now).is_none()
+        );
+    }
 
     #[test]
     fn access_token_response_accepts_usable_token() {
