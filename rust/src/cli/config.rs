@@ -87,6 +87,42 @@ pub enum ConfigCommand {
         #[arg(long = "no-enable")]
         no_enable: bool,
     },
+    /// Store a manual cookie header for a provider and select the Manual cookie source
+    SetCookie {
+        #[command(flatten)]
+        target: ConfigProviderArg,
+        /// Cookie header to store
+        #[arg(long)]
+        cookie: Option<String>,
+        /// Read the cookie header from stdin
+        #[arg(long)]
+        stdin: bool,
+        /// Store the cookie without enabling the provider
+        #[arg(long = "no-enable")]
+        no_enable: bool,
+        #[command(flatten)]
+        output: ConfigOutputArgs,
+    },
+    /// Remove a provider's stored API key and/or manual cookie (both by default)
+    ClearCredential {
+        #[command(flatten)]
+        target: ConfigProviderArg,
+        /// Clear only the stored API key
+        #[arg(long = "api-key")]
+        api_key: bool,
+        /// Clear only the stored manual cookie
+        #[arg(long)]
+        cookie: bool,
+        #[command(flatten)]
+        output: ConfigOutputArgs,
+    },
+    /// Log in to a provider through its own sign-in (GitHub Copilot, Grok, Kiro)
+    Login {
+        #[command(flatten)]
+        target: ConfigProviderArg,
+        #[command(flatten)]
+        output: ConfigOutputArgs,
+    },
     /// Show configuration file paths
     Path,
     /// Export or import portable preferences (no secrets, no machine state)
@@ -215,6 +251,22 @@ pub async fn run(args: ConfigArgs) -> anyhow::Result<()> {
             stdin,
             no_enable,
         } => set_api_key(target.name(), api_key.as_deref(), stdin, !no_enable).await,
+        ConfigCommand::SetCookie {
+            target,
+            cookie,
+            stdin,
+            no_enable,
+            output,
+        } => set_cookie(target.name(), cookie.as_deref(), stdin, !no_enable, output),
+        ConfigCommand::ClearCredential {
+            target,
+            api_key,
+            cookie,
+            output,
+        } => clear_credential(target.name(), api_key, cookie, output),
+        ConfigCommand::Login { target, output } => login(target.name(), output)
+            .await
+            .map_err(anyhow::Error::from),
         ConfigCommand::Path => show_paths().await,
         ConfigCommand::Preferences { action } => transfer_preferences(action),
         ConfigCommand::ClaudeCodeCredentials { action, output } => {

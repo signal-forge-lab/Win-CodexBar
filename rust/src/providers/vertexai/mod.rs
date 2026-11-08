@@ -3,6 +3,7 @@
 //! Fetches usage data from Google Cloud Vertex AI
 //! Uses Google Cloud credentials for authentication
 
+mod budget_poller;
 mod token_refresher;
 
 // Re-exports for OAuth token refresh
@@ -21,10 +22,9 @@ use crate::core::{
     RateWindow, SourceMode, UsageSnapshot,
 };
 
-/// Sanitized, project-scoped Google Cloud Budget Pub/Sub observation, produced
-/// by the optional local dsh-quota-policy budget collector. The browser login
-/// cookie, OAuth token, billing account ID and raw notification never enter
-/// this file. A stale reading is NOT a zero-percent budget.
+/// Sanitized, project-scoped Cloud Billing budget observation produced by the
+/// built-in CodexBar Pub/Sub consumer. A stale reading is NOT a zero-percent
+/// budget, and tokens or raw notifications never enter this file.
 fn parse_budget_observation(
     raw: &str,
     project_id: &str,
@@ -36,7 +36,7 @@ fn parse_budget_observation(
         || value.get("source")?.as_str()? != "google-cloud-budget-pubsub"
         || value.get("scope")?.as_str()? != "single_project"
         || value.get("projectId")?.as_str()? != project_id
-        || value.get("live_eligibility")?.as_bool()? != false
+        || value.get("live_eligibility")?.as_bool()?
     {
         return None;
     }
@@ -411,11 +411,59 @@ impl Provider for VertexAIProvider {
     async fn fetch_usage(&self, ctx: &FetchContext) -> Result<ProviderFetchResult, ProviderError> {
         tracing::debug!("Fetching Vertex AI usage");
 
-        if matches!(ctx.source_mode, SourceMode::Auto | SourceMode::Web)
-            && let Ok(project) = self.get_project_id().await
-            && let Some(result) = read_budget_observation(&project)
-        {
-            return Ok(result);
+        if matches!(ctx.source_mode, SourceMode::Auto | SourceMode::Web) {
+            match budget_poller::load_config() {
+                Ok(Some(config)) => {
+                    let polling = budget_poller::refresh_budget(self, &config).await;
+                    if let Some(result) = read_budget_observation(config.project_id()) {
+                        return Ok(result);
+                    }
+                    let status = match polling {
+                        Err(
+                            "cloud_auth_expired"
+                            | "adc_not_configured"
+                            | "adc_refresh_token_missing"
+                            | "adc_refresh_failed",
+                        ) => "Cloud Billing authentication unavailable".to_string(),
+                        Err("cloud_project_permission_denied") => {
+                            "Cloud project access denied".to_string()
+                        }
+                        Err("cloud_budget_permission_denied") => {
+                            "Cloud Billing budget access denied".to_string()
+                        }
+                        Err("cloud_pubsub_permission_denied") => {
+                            "Cloud Billing subscription access denied".to_string()
+                        }
+                        Err("cloud_permission_denied") => {
+                            "Cloud Billing permission denied".to_string()
+                        }
+                        Err("live_budget_scope_mismatch") => {
+                            "Cloud Billing budget scope mismatch".to_string()
+                        }
+                        Err(_) => "Cloud Billing sync unavailable".to_string(),
+                        Ok(_) => {
+                            match budget_poller::last_observation_age_hours(config.project_id()) {
+                                Some(hours) => {
+                                    format!("Cloud Billing observation stale ({hours}h ago)")
+                                }
+                                None => "Awaiting Cloud Billing budget notification".to_string(),
+                            }
+                        }
+                    };
+                    let usage = UsageSnapshot::new(RateWindow::informational(status))
+                        .with_login_method("Vertex AI: Cloud Billing budget (delayed)");
+                    return Ok(ProviderFetchResult::new(usage, "billing-pending")
+                        .with_non_authoritative_pace());
+                }
+                Err(_) => {
+                    let usage = UsageSnapshot::new(RateWindow::informational(
+                        "Cloud Billing budget configuration invalid",
+                    ))
+                    .with_login_method("Vertex AI: Cloud Billing");
+                    return Ok(ProviderFetchResult::new(usage, "billing-config"));
+                }
+                Ok(None) => {}
+            }
         }
         match ctx.source_mode {
             SourceMode::Auto => {
@@ -448,6 +496,13 @@ impl Provider for VertexAIProvider {
 mod tests {
     use super::*;
     use crate::core::LastGoodFailurePolicy;
+
+    #[test]
+    fn embedded_budget_poller_rejects_out_of_scope_notifications() {
+        let config = budget_poller::BudgetConfig::for_test();
+        let message = serde_json::json!({"attributes":{"schemaVersion":"1.0","budgetId":"another-budget"},"data":"e30=","publishTime":"2026-11-09T00:00:00Z"});
+        assert!(budget_poller::parse_notification(&message, &config, Utc::now()).is_err());
+    }
 
     #[test]
     fn project_scoped_budget_observation_supports_spend_and_limit() {

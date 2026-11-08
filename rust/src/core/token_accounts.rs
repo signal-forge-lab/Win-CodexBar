@@ -400,7 +400,12 @@ impl TokenAccountSupport {
             | ProviderId::Fal
             | ProviderId::Flora
             | ProviderId::FutureAgi
-            | ProviderId::Munito => None,
+            | ProviderId::Munito
+            | ProviderId::ClaudePlatform
+            | ProviderId::Soniox
+            | ProviderId::TraeCn
+            | ProviderId::Chatbox
+            | ProviderId::Abliteration => None,
         }
     }
 

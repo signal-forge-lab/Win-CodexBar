@@ -133,6 +133,11 @@ pub enum ProviderId {
     Flora,
     FutureAgi,
     Munito,
+    ClaudePlatform,
+    Soniox,
+    TraeCn,
+    Chatbox,
+    Abliteration,
     OrcaRouter,
     GeminiApps,
     GeminiApi,
@@ -312,7 +317,7 @@ mod tests {
     #[test]
     fn test_provider_id_all() {
         let all = ProviderId::all();
-        assert_eq!(all.len(), 115);
+        assert_eq!(all.len(), 120);
         assert!(all.contains(&ProviderId::Claude));
         assert!(all.contains(&ProviderId::Codex));
         assert!(all.contains(&ProviderId::Pi));

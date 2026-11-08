@@ -179,6 +179,10 @@ export function CookieSection({ providerId, cookieDomain, onChanged }: Props) {
         <p className="credential-empty">{t("BrowserCookieNoneSaved")}</p>
       )}
 
+      {browsersLoaded && browsers.length === 0 && (
+        <p className="credential-empty">{t("NoBrowsersDetectedHint")}</p>
+      )}
+
       {browsersLoaded && browsers.length > 0 && (
         <>
           {importError && (

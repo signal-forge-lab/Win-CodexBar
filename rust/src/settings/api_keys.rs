@@ -766,6 +766,35 @@ pub fn get_api_key_providers() -> Vec<ProviderConfigInfo> {
             dashboard_url: Some("https://console.munito.ai/keys"),
         },
         ProviderConfigInfo {
+            id: ProviderId::Soniox,
+            name: "Soniox",
+            api_key_env_var: Some("SONIOX_ORG_API_KEY"),
+            api_key_help: Some(
+                "Organization API key with Balance and spend and Usage and limits access. Project API keys are not supported. Or set SONIOX_ORG_API_KEY. Optional base URL override: SONIOX_BASE_URL.",
+            ),
+            dashboard_url: Some(
+                "https://soniox.com/docs/guides/organization-api#organization-api-keys",
+            ),
+        },
+        ProviderConfigInfo {
+            id: ProviderId::Chatbox,
+            name: "Chatbox AI",
+            api_key_env_var: Some("CHATBOX_LICENSE_KEY"),
+            api_key_help: Some(
+                "Paste your Chatbox AI license key. Signing in to the Chatbox app does not configure this provider. Or set CHATBOX_LICENSE_KEY. Keep it private: it can authorize AI requests.",
+            ),
+            dashboard_url: Some("https://chatboxai.app"),
+        },
+        ProviderConfigInfo {
+            id: ProviderId::Abliteration,
+            name: "abliteration.ai",
+            api_key_env_var: Some("ABLITERATION_API_KEY"),
+            api_key_help: Some(
+                "API key from your abliteration.ai account. Or set ABLITERATION_API_KEY. Refresh only reads credits and never sends inference requests.",
+            ),
+            dashboard_url: Some("https://abliteration.ai"),
+        },
+        ProviderConfigInfo {
             id: ProviderId::Cosmic,
             name: "Cosmic AI",
             api_key_env_var: Some("COSMIC_TOKEN"),

@@ -17,6 +17,10 @@ import PanelResizeHandle from "../components/PanelResizeHandle";
 import AgentSessions from "../components/AgentSessions";
 import { accentSelectionStyle } from "../lib/menuSelection";
 import { filterUsageSpendSummaryForOverview } from "../lib/usageSpendSharing";
+import { expandOverviewAccountRows, type OverviewEntry } from "../lib/overviewAccountRows";
+import { useCodexAccountsState } from "../hooks/useCodexAccountsState";
+import { useClaudeTokenOverviewAccounts } from "../hooks/useClaudeTokenOverviewAccounts";
+import { useClaudeSwapOverviewAccounts } from "../hooks/useClaudeSwapOverviewAccounts";
 
 /**
  * Tray popover surface — two modes like macOS CodexBar:

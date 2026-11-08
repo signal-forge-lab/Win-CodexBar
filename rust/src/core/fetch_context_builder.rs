@@ -186,6 +186,13 @@ pub fn build_fetch_context(
                     && usage_source == SourceMode::Auto
                 {
                     SourceMode::Auto
+                } else if id == ProviderId::Bai
+                    && defer_provider_browser_cookie_lookup
+                    && usage_source == SourceMode::Auto
+                {
+                    // b.ai Auto consumes Browser Bridge cache; an absent
+                    // cookie must not switch it to Cli and lose that source.
+                    SourceMode::Auto
                 } else if let Some(mode) = grok_source_mode_for_manual_cookie(id, usage_source) {
                     // Grok Switch writes ~/.grok/auth.json. Leftover grok.com
                     // cookies must not force Web, or Weekly/notifications keep

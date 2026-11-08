@@ -26,6 +26,7 @@ use crate::providers::LithosAIProvider;
 use crate::providers::MunitoProvider;
 use crate::providers::MuseAIProvider;
 use crate::providers::ParallelProvider;
+use crate::providers::SonioxProvider;
 use crate::providers::SyntheticProvider;
 use crate::providers::TavilyProvider;
 use crate::providers::TraeCnProvider;
@@ -170,6 +171,11 @@ pub fn instantiate(id: ProviderId) -> Box<dyn Provider> {
         ProviderId::Flora => Box::new(FloraProvider::new()),
         ProviderId::FutureAgi => Box::new(FutureAgiProvider::new()),
         ProviderId::Munito => Box::new(MunitoProvider::new()),
+        ProviderId::ClaudePlatform => Box::new(ClaudePlatformProvider::new()),
+        ProviderId::Soniox => Box::new(SonioxProvider::new()),
+        ProviderId::TraeCn => Box::new(TraeCnProvider::new()),
+        ProviderId::Chatbox => Box::new(ChatboxProvider::new()),
+        ProviderId::Abliteration => Box::new(AbliterationProvider::new()),
         ProviderId::OrcaRouter => Box::new(OrcaRouterProvider::new()),
         ProviderId::GeminiApps => Box::new(GeminiAppsProvider::new()),
         ProviderId::GeminiApi => Box::new(GeminiApiProvider::new()),
@@ -295,6 +301,11 @@ pub fn pace_capability(id: ProviderId) -> ProviderPaceCapability {
         | ProviderId::Flora
         | ProviderId::FutureAgi
         | ProviderId::Munito
+        | ProviderId::ClaudePlatform
+        | ProviderId::Soniox
+        | ProviderId::TraeCn
+        | ProviderId::Chatbox
+        | ProviderId::Abliteration
         | ProviderId::OrcaRouter
         | ProviderId::GeminiApps
         | ProviderId::GeminiApi
@@ -420,6 +431,11 @@ pub fn limit_reset_policy(id: ProviderId) -> ProviderLimitResetPolicy {
         | ProviderId::Flora
         | ProviderId::FutureAgi
         | ProviderId::Munito
+        | ProviderId::ClaudePlatform
+        | ProviderId::Soniox
+        | ProviderId::TraeCn
+        | ProviderId::Chatbox
+        | ProviderId::Abliteration
         | ProviderId::OrcaRouter
         | ProviderId::GeminiApps
         | ProviderId::GeminiApi
@@ -545,6 +561,11 @@ pub(crate) fn cost_cli_extension_for(id: ProviderId) -> Option<&'static dyn Cost
         | ProviderId::Flora
         | ProviderId::FutureAgi
         | ProviderId::Munito
+        | ProviderId::ClaudePlatform
+        | ProviderId::Soniox
+        | ProviderId::TraeCn
+        | ProviderId::Chatbox
+        | ProviderId::Abliteration
         | ProviderId::OrcaRouter
         | ProviderId::GeminiApps
         | ProviderId::GeminiApi
