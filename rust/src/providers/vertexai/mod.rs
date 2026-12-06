@@ -202,8 +202,10 @@ impl VertexAIProvider {
         } else {
             // Preserve the existing non-transport fallback for HTTP responses;
             // only request transport failures reach last-good retention.
-            Ok(UsageSnapshot::new(RateWindow::new(0.0))
-                .with_login_method(format!("Vertex AI ({})", project_id)))
+            Ok(
+                UsageSnapshot::new(RateWindow::informational("Billing not observed"))
+                    .with_login_method(format!("Vertex AI ({})", project_id)),
+            )
         }
     }
 
@@ -250,7 +252,7 @@ impl VertexAIProvider {
             .and_then(|v| v.as_str())
             .unwrap_or(project_id);
 
-        let usage = UsageSnapshot::new(RateWindow::new(0.0))
+        let usage = UsageSnapshot::new(RateWindow::informational("Billing not observed"))
             .with_login_method(format!("Vertex AI ({})", project_name));
 
         Ok(usage)
@@ -272,7 +274,8 @@ impl VertexAIProvider {
                 "Vertex AI (installed)".to_string()
             };
 
-            let usage = UsageSnapshot::new(RateWindow::new(0.0)).with_login_method(&label);
+            let usage = UsageSnapshot::new(RateWindow::informational("Billing not observed"))
+                .with_login_method(&label);
             Ok(usage)
         } else {
             Err(ProviderError::NotInstalled("gcloud not found".to_string()))
@@ -338,6 +341,20 @@ impl Provider for VertexAIProvider {
 mod tests {
     use super::*;
     use crate::core::LastGoodFailurePolicy;
+
+    #[test]
+    fn project_metadata_does_not_claim_observed_usage() {
+        let project = serde_json::json!({
+            "projectId": "example-project",
+            "name": "Example project"
+        });
+        let usage = VertexAIProvider::new()
+            .parse_usage_response(&project, "example-project")
+            .expect("project metadata should remain available");
+
+        assert!(!usage.primary.usage_known());
+        assert!(usage.primary.is_informational);
+    }
 
     #[test]
     fn access_token_response_accepts_usable_token() {
