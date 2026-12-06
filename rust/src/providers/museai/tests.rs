@@ -684,7 +684,7 @@ async fn transient_action_failures_do_not_rediscover_or_discard_the_cached_actio
 
 fn many_page_chunks(path: &str) -> Option<String> {
     (path == "/").then(|| {
-        (0..120)
+        (0..200)
             .map(|index| format!(r#"<script src="/_next/static/chunks/chunk{index}.js"></script>"#))
             .collect()
     })
@@ -707,7 +707,7 @@ async fn discovery_caps_page_chunk_requests() {
         .iter()
         .filter(|seen| seen.path.starts_with("/_next/"))
         .count();
-    assert_eq!(chunk_requests, 96);
+    assert_eq!(chunk_requests, 144);
 }
 
 const DISCOVERY_FAILURE_TEXT: &str = "Could not find a working muse.ai subscription action. muse.ai may have changed. Refresh to retry.";
@@ -942,4 +942,129 @@ fn signed_in_shells_and_server_errors_are_not_expired_sessions() {
             .is_signed_out()
         );
     }
+}
+
+// Turbopack lists chunk groups without the legacy Settings module marker.
+fn turbopack_chunks(path: &str) -> Option<String> {
+    let body = match path {
+        "/" => concat!(
+            r#"<script src="/_next/static/immutable/chunks/app.js"></script>"#,
+            r#"<script src="/_next/static/immutable/chunks/group.js"></script>"#
+        )
+        .to_owned(),
+        "/_next/static/immutable/chunks/app.js" => "var app = 1;".to_owned(),
+        "/_next/static/immutable/chunks/group.js" => concat!(
+            r#"s=>{s.v(t=>Promise.all([s.l("static/immutable/chunks/group.js"),"#,
+            r#"s.l("static/immutable/chunks/settings.js"),"#,
+            r#"s.l("static/immutable/chunks/settings.js")]))}"#
+        )
+        .to_owned(),
+        "/_next/static/immutable/chunks/settings.js" => format!(
+            r#"(0,t.createServerReference)("{ACTION_ID}",t.callServer,void 0,t.findSourceMapURL,"fetchSubscriptionAction")"#
+        ),
+        _ => return None,
+    };
+    Some(body)
+}
+
+#[tokio::test]
+async fn discovery_scans_referenced_chunks_in_the_turbopack_layout() {
+    let run = fetch(Options {
+        chunks: turbopack_chunks,
+        ..Options::new(None, FREE)
+    })
+    .await;
+    assert_eq!(
+        run.result
+            .as_ref()
+            .expect("free plan")
+            .usage
+            .primary
+            .used_percent,
+        28.0
+    );
+    assert_eq!(run.stored.as_deref(), Some(ACTION_ID));
+    for file in ["group.js", "settings.js"] {
+        assert_eq!(
+            run.requests
+                .iter()
+                .filter(|seen| seen.path == format!("/_next/static/immutable/chunks/{file}"))
+                .count(),
+            1
+        );
+    }
+    for chunk in run
+        .requests
+        .iter()
+        .filter(|seen| seen.path.starts_with("/_next/"))
+    {
+        assert_eq!(chunk.header("cookie"), None);
+    }
+}
+
+fn direct_action_chunks(path: &str) -> Option<String> {
+    if path == "/" {
+        return Some(
+            r#"<script src="/_next/static/immutable/chunks/settings.js"></script>"#.to_owned(),
+        );
+    }
+    turbopack_chunks(path)
+}
+
+#[tokio::test]
+async fn discovery_finds_actions_in_page_chunks() {
+    let run = fetch(Options {
+        chunks: direct_action_chunks,
+        ..Options::new(None, FREE)
+    })
+    .await;
+    assert_eq!(
+        run.result
+            .as_ref()
+            .expect("free plan")
+            .usage
+            .primary
+            .used_percent,
+        28.0
+    );
+    assert_eq!(run.stored.as_deref(), Some(ACTION_ID));
+}
+
+fn many_referenced_chunks(path: &str) -> Option<String> {
+    match path {
+        "/" => Some(r#"<script src="/_next/static/immutable/chunks/app.js"></script>"#.to_owned()),
+        "/_next/static/immutable/chunks/app.js" => Some(
+            (0..200)
+                .map(|index| format!(r#"s.l("static/immutable/chunks/referenced{index}.js")"#))
+                .collect::<Vec<_>>()
+                .join(","),
+        ),
+        _ => None,
+    }
+}
+
+#[tokio::test]
+async fn discovery_caps_referenced_chunk_requests() {
+    let run = fetch(Options {
+        chunks: many_referenced_chunks,
+        ..Options::new(None, FREE)
+    })
+    .await;
+    assert_eq!(
+        run.result
+            .as_ref()
+            .expect_err("discovery failure")
+            .to_string(),
+        format!("Parse error: {DISCOVERY_FAILURE_TEXT}")
+    );
+    assert_eq!(
+        run.requests
+            .iter()
+            .filter(|seen| seen
+                .path
+                .starts_with("/_next/static/immutable/chunks/referenced"))
+            .count(),
+        160
+    );
+    assert!(!run.requests.iter().any(|seen| seen.method == "POST"));
 }

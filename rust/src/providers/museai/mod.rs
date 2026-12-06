@@ -42,9 +42,10 @@ const SIGN_IN_REDIRECT: &str = "https://auth.muse.ai/";
 const BROWSER_USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
 const ACTION_BODY: &str = r#"[{"includeAgreement":true}]"#;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
-/// Upstream discovery limits.
-const MAX_PAGE_CHUNKS: usize = 96;
+/// Bounded discovery for the page and its lazy chunk layouts.
+const MAX_PAGE_CHUNKS: usize = 144;
 const MAX_SETTINGS_CHUNKS: usize = 32;
+const MAX_REFERENCED_CHUNKS: usize = 160;
 const CHUNK_BATCH: usize = 8;
 const MAX_DISCOVERY_TEXT: usize = 8 * 1024 * 1024;
 const MAX_ACTION_BYTES: usize = 1024 * 1024;
@@ -248,8 +249,9 @@ fn http_failure(status: u16) -> ProviderError {
     ProviderError::Other(format!("muse.ai returned HTTP {status}."))
 }
 
-/// Upstream `discover`: the page's chunks lead to the lazy settings module,
-/// whose chunk holds the action ID. `None` means the session is signed out.
+/// The page's chunks lead to the subscription action, either through the
+/// legacy settings module or a Turbopack chunk group without that marker.
+/// None means the session is signed out.
 async fn discover(site: &Site<'_>, cookie: &str) -> Result<Option<String>, ProviderError> {
     let page = site.page(cookie).await?;
     if page.is_signed_out() {
@@ -267,6 +269,9 @@ async fn discover(site: &Site<'_>, cookie: &str) -> Result<Option<String>, Provi
         if text.len() > MAX_DISCOVERY_TEXT {
             return Err(model::discovery_failure());
         }
+        if let Some(id) = model::action_id(&text) {
+            return Ok(Some(id));
+        }
         let Some(settings) = model::settings_chunk_paths(&text) else {
             continue;
         };
@@ -281,7 +286,24 @@ async fn discover(site: &Site<'_>, cookie: &str) -> Result<Option<String>, Provi
                 return Ok(Some(id));
             }
         }
-        break;
+        return Err(model::discovery_failure());
+    }
+
+    // Turbopack groups reference chunks without a named settings module.
+    let referenced: Vec<String> = model::chunk_paths(&text)
+        .into_iter()
+        .filter(|path| !paths.contains(path))
+        .take(MAX_REFERENCED_CHUNKS)
+        .collect();
+    for batch in referenced.chunks(CHUNK_BATCH) {
+        if let Some(id) = site
+            .chunks(batch)
+            .await
+            .iter()
+            .find_map(|body| model::action_id(body))
+        {
+            return Ok(Some(id));
+        }
     }
     Err(model::discovery_failure())
 }
