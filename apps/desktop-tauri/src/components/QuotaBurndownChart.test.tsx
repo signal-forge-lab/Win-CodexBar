@@ -76,8 +76,20 @@ describe("QuotaBurndownChart", () => {
       />,
     );
     const axis = document.querySelector(".quota-burndown-chart__axis");
-    // A 7-day window: boundary labels include a month name.
-    expect(axis?.textContent).toMatch(/Sep/);
+    // A 7-day window includes each full boundary date in the runtime locale.
+    for (const [boundary, iso] of [
+      ["start", start],
+      ["reset", reset],
+    ]) {
+      const calendarDate = new Date(iso).toLocaleDateString(undefined, {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+      });
+      expect(
+        axis?.querySelector(`[data-boundary="${boundary}"]`)?.textContent,
+      ).toContain(calendarDate);
+    }
   });
 
   it("renders nothing without samples or a valid window span", () => {

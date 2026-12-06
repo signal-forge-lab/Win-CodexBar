@@ -7,6 +7,15 @@ import { UsageSpendTrendPanel } from "./UsageSpendTrendPanel";
 
 const t = (key: LocaleKey) => key;
 
+// The panel follows the OS locale; the expected calendar days stay explicit.
+const displayDay = (day: string) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, {
+    timeZone: "UTC",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+
 const sources: SpendTrend["sources"] = [
   { id: "claude", providerId: "claude", displayName: "Claude", knownZero: false },
   { id: "codex", providerId: "codex", displayName: "Codex", knownZero: false },
@@ -68,7 +77,7 @@ describe("UsageSpendTrendPanel", () => {
     expect(summary.textContent).toContain("UsageSpendTrendRecorded");
     expect(summary.textContent).toContain("$8.00");
     expect(summary.textContent).toContain("UsageSpendTrendHighest");
-    expect(summary.textContent).toContain("Mar 29, 2026 · $5.00");
+    expect(summary.textContent).toContain(`${displayDay("2026-03-29")} · $5.00`);
     expect(screen.getByTestId("spend-trend-scope").textContent).toContain("UsageSpendTrendGroupDaily");
 
     const inspector = screen.getByTestId("spend-trend-inspection");
@@ -132,11 +141,13 @@ describe("UsageSpendTrendPanel", () => {
       />,
     );
     expect(screen.getByTestId("spend-trend-scope").textContent).toContain("UsageSpendTrendGroupWeekly");
-    expect(screen.getByTestId("spend-trend-summary").textContent).toContain("Jun 1, 2026 – Jun 7, 2026 · $10.00");
+    expect(screen.getByTestId("spend-trend-summary").textContent).toContain(
+      `${displayDay("2026-06-01")} – ${displayDay("2026-06-07")} · $10.00`,
+    );
 
     fireEvent.click(screen.getByTestId("spend-trend-inspection-details"));
     const scope = screen.getByTestId("spend-trend-scope").textContent ?? "";
-    expect(scope).toContain("Jun 1, 2026 – Jun 7, 2026");
+    expect(scope).toContain(`${displayDay("2026-06-01")} – ${displayDay("2026-06-07")}`);
     expect(scope).toContain("UsageSpendTrendGroupDaily");
     expect(screen.getAllByRole("option").length).toBeGreaterThan(0);
 
@@ -155,7 +166,9 @@ describe("UsageSpendTrendPanel", () => {
     expect(zone.getAttribute("aria-label")).toBe("UsageSpendTrendTimeZone: UTC+01:00 → UTC+02:00");
     expect(zone.getAttribute("title")).toBe("Europe/Berlin");
     expect(screen.getByTestId("spend-trend-summary").textContent).toContain("UsageSpendTrendRecordedHourly");
-    expect(screen.getByTestId("spend-trend-summary").textContent).toContain("Mar 29, 2026 · 04:00 UTC+02:00 · $2.00");
+    expect(screen.getByTestId("spend-trend-summary").textContent).toContain(
+      `${displayDay("2026-03-29")} · 04:00 UTC+02:00 · $2.00`,
+    );
     expect(screen.getByTestId("spend-trend-chart").getAttribute("aria-description")).toBe(
       "UsageSpendTrendHourlySummary",
     );
