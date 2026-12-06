@@ -46,7 +46,7 @@ function emitProviderEvent(event: string, payload: unknown) {
 
 describe("useProviders", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     eventMocks.listeners.clear();
     tauriMocks.getCachedProviders.mockResolvedValue([]);
     tauriMocks.refreshProviders.mockResolvedValue(undefined);
@@ -103,7 +103,7 @@ describe("useProviders", () => {
     });
     expect(tauriMocks.refreshProvidersIfStale).not.toHaveBeenCalled();
 
-    act(() => {
+    await act(async () => {
       emitProviderEvent("provider-updated", provider("live", 30));
       emitProviderEvent("refresh-complete", {
         providerCount: 1,
@@ -115,6 +115,105 @@ describe("useProviders", () => {
       "cached",
       "live",
     ]);
+  });
+
+  it("does not let a slow initial cache read overwrite a newer provider event", async () => {
+    vi.useFakeTimers();
+    try {
+      let resolveInitial!: (snapshots: ProviderUsageSnapshot[]) => void;
+      tauriMocks.getCachedProviders.mockImplementationOnce(
+        () =>
+          new Promise<ProviderUsageSnapshot[]>((resolve) => {
+            resolveInitial = resolve;
+          }),
+      );
+      const { result } = renderHook(() => useProviders({ refreshOnMount: false }));
+
+      act(() => emitProviderEvent("provider-updated", provider("codex", 91.4)));
+      act(() => vi.advanceTimersByTime(80));
+      expect(result.current.providers[0]?.primary.usedPercent).toBe(91.4);
+
+      await act(async () => resolveInitial([provider("codex", 0), provider("claude", 20)]));
+
+      expect(result.current.providers[0]?.primary.usedPercent).toBe(91.4);
+      expect(result.current.providers.map((snapshot) => snapshot.providerId)).toEqual([
+        "codex", "claude",
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not let a slow initial cache read overwrite a newer reconciliation", async () => {
+    let resolveInitial!: (snapshots: ProviderUsageSnapshot[]) => void;
+    tauriMocks.getCachedProviders
+      .mockImplementationOnce(
+        () =>
+          new Promise<ProviderUsageSnapshot[]>((resolve) => {
+            resolveInitial = resolve;
+          }),
+      )
+      .mockResolvedValueOnce([provider("codex", 91.4)]);
+    const { result } = renderHook(() => useProviders({ refreshOnMount: false }));
+
+    await act(async () => result.current.refreshIfStale());
+    expect(result.current.providers[0]?.primary.usedPercent).toBe(91.4);
+
+    await act(async () => resolveInitial([provider("codex", 0), provider("claude", 20)]));
+
+    expect(result.current.providers[0]?.primary.usedPercent).toBe(91.4);
+    expect(result.current.providers.map((snapshot) => snapshot.providerId)).toEqual([
+      "codex", "claude",
+    ]);
+    expect(result.current.hasLoadedCache).toBe(true);
+  });
+
+  it("reconciles cached usage after a stale-aware refresh when an event is missed", async () => {
+    tauriMocks.getCachedProviders
+      .mockResolvedValueOnce([provider("codex", 0)])
+      .mockResolvedValueOnce([provider("codex", 91.4)]);
+    const { result } = renderHook(() => useProviders({ refreshOnMount: false }));
+    await waitFor(() => expect(result.current.providers[0]?.primary.usedPercent).toBe(0));
+
+    await act(async () => result.current.refreshIfStale());
+
+    await waitFor(() => expect(result.current.providers[0]?.primary.usedPercent).toBe(91.4));
+  });
+
+  it("reconciles cached usage when refresh completes without a provider event", async () => {
+    tauriMocks.getCachedProviders
+      .mockResolvedValueOnce([provider("codex", 0)])
+      .mockResolvedValueOnce([provider("codex", 91.4)]);
+    const { result } = renderHook(() => useProviders({ refreshOnMount: false }));
+    await waitFor(() => expect(result.current.providers[0]?.primary.usedPercent).toBe(0));
+
+    await act(async () => {
+      emitProviderEvent("refresh-complete", { providerCount: 1, errorCount: 0 });
+    });
+
+    await waitFor(() => expect(result.current.providers[0]?.primary.usedPercent).toBe(91.4));
+  });
+
+  it("does not restore disabled providers from a pending refresh cache read", async () => {
+    let resolveRefresh!: (snapshots: ProviderUsageSnapshot[]) => void;
+    tauriMocks.getCachedProviders
+      .mockResolvedValueOnce([provider("codex", 20)])
+      .mockImplementationOnce(
+        () =>
+          new Promise<ProviderUsageSnapshot[]>((resolve) => {
+            resolveRefresh = resolve;
+          }),
+      )
+      .mockResolvedValueOnce([]);
+    const { result } = renderHook(() => useProviders({ refreshOnMount: false }));
+    await waitFor(() => expect(result.current.providers).toHaveLength(1));
+
+    await act(async () => result.current.refreshIfStale());
+    await act(async () => emitProviderEvent("settings-changed", undefined));
+    expect(result.current.providers).toEqual([]);
+    await act(async () => resolveRefresh([provider("codex", 20)]));
+
+    expect(result.current.providers).toEqual([]);
   });
 
   it("reloads cached provider presentation when settings change", async () => {

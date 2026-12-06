@@ -47,6 +47,8 @@ export interface UseProvidersResult {
   refreshingProviderIds: ReadonlySet<string>;
   /** Trigger a manual refresh. No-op if already refreshing. */
   refresh: () => void;
+  /** Refresh stale data and reload the cache when provider events were missed. */
+  refreshIfStale: () => void;
   /** Summary from the last completed refresh cycle, if any. */
   lastRefresh: RefreshCompletePayload | null;
   /** True when the hook has provider data that can stay visible during refresh. */
@@ -80,6 +82,8 @@ export function useProviders(options: UseProvidersOptions = {}): UseProvidersRes
   const resetRefreshTimerRef = useRef<number | undefined>(undefined);
   const settingsReloadEpochRef = useRef(0);
   const settingsReloadingRef = useRef(false);
+  const providerUpdateEpochRef = useRef(0);
+  const mountedRef = useRef(false);
 
   const mergeSnapshots = useCallback((snapshots: ProviderUsageSnapshot[]) => {
     if (snapshots.length === 0) return;
@@ -109,6 +113,21 @@ export function useProviders(options: UseProvidersOptions = {}): UseProvidersRes
     mergeSnapshots(snapshots);
   }, [mergeSnapshots]);
 
+  const reconcileCachedProviders = useCallback(async () => {
+    const settingsEpoch = settingsReloadEpochRef.current;
+    const providerUpdateEpoch = providerUpdateEpochRef.current;
+    const cached = await getCachedProviders();
+    if (
+      !mountedRef.current ||
+      settingsReloadingRef.current ||
+      settingsEpoch !== settingsReloadEpochRef.current ||
+      providerUpdateEpoch !== providerUpdateEpochRef.current
+    ) {
+      return;
+    }
+    mergeSnapshots(cached);
+  }, [mergeSnapshots]);
+
   const queueSnapshot = useCallback((snapshot: ProviderUsageSnapshot) => {
     pendingSnapshotsRef.current.set(snapshot.providerId, snapshot);
     if (settingsReloadingRef.current || flushTimerRef.current !== undefined) return;
@@ -124,11 +143,17 @@ export function useProviders(options: UseProvidersOptions = {}): UseProvidersRes
     });
   }, []);
 
+  const refreshIfStale = useCallback(() => {
+    refreshProvidersIfStale().then(reconcileCachedProviders).catch(() => {});
+  }, [reconcileCachedProviders]);
+
   useEffect(() => {
     let cancelled = false;
+    mountedRef.current = true;
 
     // Load existing cache first.
     const initialEpoch = settingsReloadEpochRef.current;
+    const initiallyUpdatedProviders = new Set<string>();
     getCachedProviders()
       .then((cached) => {
         if (
@@ -136,7 +161,16 @@ export function useProviders(options: UseProvidersOptions = {}): UseProvidersRes
           initialEpoch === settingsReloadEpochRef.current &&
           cached.length > 0
         ) {
-          mergeSnapshots(cached);
+          setProviders((current) => {
+            // A refresh may have reconciled newer data without a provider event.
+            // Only seed providers absent from the state and pending event batch.
+            const existingIds = new Set(current.map((snapshot) => snapshot.providerId));
+            const missing = cached.filter((snapshot) =>
+              !existingIds.has(snapshot.providerId) &&
+              !initiallyUpdatedProviders.has(snapshot.providerId),
+            );
+            return missing.length > 0 ? [...current, ...missing] : current;
+          });
         }
       })
       .finally(() => {
@@ -150,6 +184,8 @@ export function useProviders(options: UseProvidersOptions = {}): UseProvidersRes
       EVENTS.PROVIDER_UPDATED,
       (event) => {
         if (!cancelled) {
+          initiallyUpdatedProviders.add(event.payload.providerId);
+          providerUpdateEpochRef.current += 1;
           queueSnapshot(event.payload);
           setRefreshingProviderIds(
             (current) =>
@@ -200,6 +236,7 @@ export function useProviders(options: UseProvidersOptions = {}): UseProvidersRes
           refreshingRef.current = false;
           setRefreshingProviderIds(new Set());
           setLastRefresh(event.payload);
+          void reconcileCachedProviders().catch(() => {});
         }
       },
     );
@@ -230,6 +267,7 @@ export function useProviders(options: UseProvidersOptions = {}): UseProvidersRes
 
     return () => {
       cancelled = true;
+      mountedRef.current = false;
       settingsReloadEpochRef.current += 1;
       settingsReloadingRef.current = false;
       if (initialRefreshTimer !== undefined) {
@@ -256,6 +294,7 @@ export function useProviders(options: UseProvidersOptions = {}): UseProvidersRes
     flushPendingSnapshots,
     mergeSnapshots,
     queueSnapshot,
+    reconcileCachedProviders,
   ]);
 
   useEffect(() => {
@@ -314,6 +353,7 @@ export function useProviders(options: UseProvidersOptions = {}): UseProvidersRes
     isRefreshing: refreshingProviderIds.size > 0,
     refreshingProviderIds,
     refresh,
+    refreshIfStale,
     lastRefresh,
     hasCachedData: providers.length > 0,
     hasLoadedCache,

@@ -16,7 +16,6 @@ import { useProviders } from "../hooks/useProviders";
 import {
   getProviderLocalUsageSummary,
   getSettingsSnapshot,
-  refreshProvidersIfStale,
 } from "../lib/tauri";
 import { ProviderIcon } from "../components/providers/ProviderIcon";
 import { brandColorOnDark, getProviderIcon } from "../components/providers/providerIcons";
@@ -485,7 +484,7 @@ function ProviderPill({
  */
 export default function FloatBar({ state }: { state: BootstrapState }) {
   const { t } = useLocale();
-  const { providers } = useProviders({
+  const { providers, refreshIfStale } = useProviders({
     refreshOnMount: false,
   });
   const startDrag = useCallback((event: MouseEvent<HTMLElement>) => {
@@ -513,7 +512,7 @@ export default function FloatBar({ state }: { state: BootstrapState }) {
   const [localCosts, setLocalCosts] = useState<Record<string, FloatBarCostSummary>>({});
 
   // The detached floatbar should keep usage fresh, but it must not open or
-  // focus any other surface. Refresh data only; provider-updated events feed
+  // focus any other surface. Refresh data only; events and cached snapshots feed
   // this window when the backend completes. Respect Low Power Mode's 30-min
   // floor for automatic ticks (manual refresh stays elsewhere/immediate).
   useEffect(() => {
@@ -522,12 +521,12 @@ export default function FloatBar({ state }: { state: BootstrapState }) {
       ? Math.max(baseMs, 30 * 60 * 1000)
       : baseMs;
     const tick = () => {
-      void refreshProvidersIfStale().catch(() => {});
+      refreshIfStale();
     };
     tick();
     const id = setInterval(tick, intervalMs);
     return () => clearInterval(id);
-  }, [settings.refreshIntervalSecs, settings.lowPowerMode]);
+  }, [settings.refreshIntervalSecs, settings.lowPowerMode, refreshIfStale]);
 
   useTauriEvent(EVENTS.FLOAT_BAR_CONFIG_CHANGED, () => {
     void getSettingsSnapshot().then(setSettings).catch(() => {});
