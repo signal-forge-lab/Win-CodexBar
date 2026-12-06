@@ -294,12 +294,17 @@ struct Reply {
 
 impl Reply {
     /// Upstream `signedOut`: 401, 403 or a redirect to the sign-in host.
+    /// muse.ai also serves its signed-out login shell with HTTP 200.
     fn is_signed_out(&self) -> bool {
         matches!(self.status, 401 | 403)
             || self
                 .location
                 .as_deref()
                 .is_some_and(|location| location.starts_with(SIGN_IN_REDIRECT))
+            || (self.status == 200
+                && self
+                    .body
+                    .contains("data-hatch-initial-trace-policy=\"hatch.login\""))
     }
 
     /// Upstream `actionNeedsRediscovery`: a redeployed muse.ai answers a

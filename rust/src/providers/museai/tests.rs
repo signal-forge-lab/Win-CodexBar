@@ -889,3 +889,57 @@ fn metadata_is_distinct_from_muse_code() {
     assert_eq!(ProviderId::from_cli_name("muse"), Some(ProviderId::Muse));
     assert_eq!(ProviderId::Muse.display_name(), "Muse Code");
 }
+
+const LOGIN_SHELL: &str = r#"<html data-hatch-initial-trace-policy="hatch.login" lang="en-US"><script src="/_next/static/immutable/chunks/app.js"></script></html>"#;
+
+fn login_shell_chunks(path: &str) -> Option<String> {
+    (path == "/").then(|| LOGIN_SHELL.to_owned())
+}
+
+#[tokio::test]
+async fn a_login_shell_page_reports_an_expired_session_without_loading_chunks() {
+    let run = fetch(Options {
+        chunks: login_shell_chunks,
+        ..Options::new(None, FREE)
+    })
+    .await;
+    let error = run.result.as_ref().expect_err("expired session");
+    assert_eq!(error.to_string(), SESSION_EXPIRED);
+    assert_eq!(
+        MuseAIProvider::new().error_state_kind(error),
+        ProviderStateKind::ExpiredSession
+    );
+    assert_eq!(run.lines(), vec!["GET /".to_owned()]);
+    assert_eq!(run.stored, None);
+}
+
+#[tokio::test]
+async fn a_login_shell_action_keeps_the_stored_id_and_expires() {
+    let run = fetch(Options::new(Some(ACTION_ID), LOGIN_SHELL)).await;
+    assert_eq!(
+        run.result
+            .as_ref()
+            .expect_err("expired session")
+            .to_string(),
+        SESSION_EXPIRED
+    );
+    assert_eq!(run.lines(), vec![format!("POST / {ACTION_ID}")]);
+    assert_eq!(run.stored.as_deref(), Some(ACTION_ID));
+}
+
+#[test]
+fn signed_in_shells_and_server_errors_are_not_expired_sessions() {
+    for (status, body) in [
+        (200, r#"<html data-hatch-initial-trace-policy="hatch.app">"#),
+        (500, LOGIN_SHELL),
+    ] {
+        assert!(
+            !super::Reply {
+                status,
+                location: None,
+                body: body.into(),
+            }
+            .is_signed_out()
+        );
+    }
+}
