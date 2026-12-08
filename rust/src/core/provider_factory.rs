@@ -18,6 +18,7 @@ use crate::providers::CosmicProvider;
 use crate::providers::ExaProvider;
 use crate::providers::FalProvider;
 use crate::providers::FloraProvider;
+use crate::providers::FlowProvider;
 use crate::providers::FutureAgiProvider;
 use crate::providers::GoogleDeveloperProvider;
 use crate::providers::IBMBobProvider;
@@ -182,6 +183,7 @@ pub fn instantiate(id: ProviderId) -> Box<dyn Provider> {
         ProviderId::Tripo => Box::new(TripoProvider::new()),
         ProviderId::OpenDesign => Box::new(OpenDesignProvider::new()),
         ProviderId::GoogleDeveloper => Box::new(GoogleDeveloperProvider::new()),
+        ProviderId::Flow => Box::new(FlowProvider::new()),
     }
 }
 
@@ -311,7 +313,8 @@ pub fn pace_capability(id: ProviderId) -> ProviderPaceCapability {
         | ProviderId::TrustedRouter
         | ProviderId::Tripo
         | ProviderId::OpenDesign
-        | ProviderId::GoogleDeveloper => ProviderPaceCapability::UNSUPPORTED,
+        | ProviderId::GoogleDeveloper
+        | ProviderId::Flow => ProviderPaceCapability::UNSUPPORTED,
     }
 }
 
@@ -441,7 +444,8 @@ pub fn limit_reset_policy(id: ProviderId) -> ProviderLimitResetPolicy {
         | ProviderId::TrustedRouter
         | ProviderId::Tripo
         | ProviderId::OpenDesign
-        | ProviderId::GoogleDeveloper => ProviderLimitResetPolicy::DEFAULT,
+        | ProviderId::GoogleDeveloper
+        | ProviderId::Flow => ProviderLimitResetPolicy::DEFAULT,
     }
 }
 
@@ -571,7 +575,8 @@ pub(crate) fn cost_cli_extension_for(id: ProviderId) -> Option<&'static dyn Cost
         | ProviderId::TrustedRouter
         | ProviderId::Tripo
         | ProviderId::OpenDesign
-        | ProviderId::GoogleDeveloper => None,
+        | ProviderId::GoogleDeveloper
+        | ProviderId::Flow => None,
     }
 }
 

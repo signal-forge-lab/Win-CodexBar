@@ -170,11 +170,11 @@ const fn spec(
     }
 }
 
-const COUNT: usize = 120;
+const COUNT: usize = 121;
 
 pub(crate) static ALL: [ProviderId; COUNT] = {
     // Indexing SPECS by discriminant relies on rows following declaration order.
-    assert!(P::GoogleDeveloper as usize + 1 == COUNT);
+    assert!(P::Flow as usize + 1 == COUNT);
     let mut ids = [P::Codex; COUNT];
     let mut i = 0;
     while i < COUNT {
@@ -861,4 +861,12 @@ pub(crate) static SPECS: [ProviderSpec; COUNT] = [
     .cookie_sources(&["auto", "manual", "off"])
     .aliases(&["google-developer"])
     .parse_aliases(&["google developer program"]),
+    spec(P::Flow, "flow", "Google Flow", "#4285F4")
+        .labels("Credits", "Balance")
+        .cookie("flow.google.com")
+        .dashboard("https://flow.google.com/")
+        .cookie_sources(&["manual", "off"])
+        .balance_details(&["remaining"])
+        .aliases(&["google-flow"])
+        .parse_aliases(&["google flow"]),
 ];

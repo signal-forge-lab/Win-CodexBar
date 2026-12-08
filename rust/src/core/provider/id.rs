@@ -144,6 +144,7 @@ pub enum ProviderId {
     SiliconFlow,
     OpenDesign,
     GoogleDeveloper,
+    Flow,
 }
 
 impl ProviderId {
@@ -373,7 +374,7 @@ mod tests {
     #[test]
     fn test_provider_id_all() {
         let all = ProviderId::all();
-        assert_eq!(all.len(), 120);
+        assert_eq!(all.len(), 121);
         assert!(all.contains(&ProviderId::SiliconFlow));
         assert!(all.contains(&ProviderId::OpenDesign));
         assert!(all.contains(&ProviderId::GoogleDeveloper));
@@ -1019,7 +1020,7 @@ mod tests {
     }
 
     #[test]
-    fn balance_detail_ids_are_declared_only_by_nous_lithosai_trustedrouter_siliconflow_and_tripo() {
+    fn balance_detail_ids_are_declared_only_by_balance_providers() {
         assert_eq!(
             ProviderId::Nous.balance_display_detail_ids(),
             &["total-usable", "top-up-credits"]
@@ -1037,12 +1038,17 @@ mod tests {
             &["balance"]
         );
         assert_eq!(ProviderId::Tripo.balance_display_detail_ids(), &["balance"]);
+        assert_eq!(
+            ProviderId::Flow.balance_display_detail_ids(),
+            &["remaining"]
+        );
         for &id in ProviderId::all() {
             if id != ProviderId::Nous
                 && id != ProviderId::LithosAI
                 && id != ProviderId::TrustedRouter
                 && id != ProviderId::SiliconFlow
                 && id != ProviderId::Tripo
+                && id != ProviderId::Flow
             {
                 assert!(id.balance_display_detail_ids().is_empty(), "{id:?}");
             }

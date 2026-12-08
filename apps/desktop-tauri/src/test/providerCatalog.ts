@@ -110,6 +110,7 @@ export const TEST_PROVIDER_CATALOG: Array<[string, string]> = [
   ["soniox", "Soniox"],
   ["claudeplatform", "Claude Platform"],
   ["googledeveloper", "Google Developer Program"],
+  ["flow", "Google Flow"],
   ["traecn", "Trae CN"],
   ["chatbox", "Chatbox AI"],
   ["abliteration", "abliteration.ai"],
