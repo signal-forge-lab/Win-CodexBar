@@ -1238,6 +1238,32 @@ describe("MenuCard", () => {
     expect(screen.queryByText("Available balance")).not.toBeInTheDocument();
   });
 
+  it.each([false, true])("shows Flow credit details without a quota bar (compact=%s)", async (compactOverview) => {
+    tauriMocks.getLocaleStrings.mockResolvedValue(buildBundle({ WindowLabelRemainingCredits: "Remaining credits" }));
+    const snapshot = provider(null);
+    snapshot.providerId = "flow";
+    snapshot.displayName = "Google Flow";
+    snapshot.primaryLabel = "Credits";
+    snapshot.primary = {
+      ...snapshot.primary,
+      isInformational: true,
+      hiddenOnCard: true,
+      descriptionIsDetail: true,
+      resetDescription: "1050 credits remaining",
+      resetsAt: "2026-12-21T14:46:08.479Z",
+    };
+    snapshot.selectedMetric = snapshot.primary;
+    snapshot.displayDetails = [
+      { id: "remaining", title: "Remaining credits", value: "1050", sectionTitle: null, secondaryValue: null, progress: null },
+      { id: "reset", title: "Resets at", value: "2026-12-21T14:46:08.479+00:00", sectionTitle: null, secondaryValue: null, progress: null },
+    ];
+    const { container } = renderCard(snapshot, { compactOverview });
+    expect(await screen.findByText("Remaining credits")).toBeInTheDocument();
+    expect(screen.getByText("1050")).toBeInTheDocument();
+    expect(screen.getByText("Resets at")).toBeInTheDocument();
+    expect(container.querySelector(".menu-metric")).toBeNull();
+  });
+
   it("keeps Claude account switching out of the card", async () => {
     tauriMocks.claudeAccountsList.mockResolvedValue([
       { id: "a", email: "a@example.com", organization: "Personal", isActive: true, isSaved: true },

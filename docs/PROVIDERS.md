@@ -25,6 +25,8 @@ Rules:
 
 `flow` (`google-flow`) is an opt-in, read-only web provider. It uses an explicitly configured Flow session with the existing manual-cookie settings; it never launches a browser or searches other providers' credentials. The private `nzlxg` RPC is experimental; its authenticated bootstrap has not been validated live. The remaining credits and reset timestamp are reported without inferring a total allowance or percent. Missing or rejected credentials fail closed. The current transport selects account index 0 only rather than guessing another Google account. The CLI JSON includes `details` rows `remaining` (decimal credit count as text) and `reset` (RFC 3339 timestamp); `usage.primary` is informational and must not be treated as a measured percentage.
 
+No public Flow credit-balance API key or OAuth scope has been established. If you already have a separately authorized Flow session header, the existing `config set-cookie -p flow --stdin --no-enable` command accepts it from standard input without printing it. This stores the value in CodexBar configuration, not a secret manager. Do not put credentials in command arguments, source control, or logs. `usage --provider flow --source web --format json` is a one-off probe; use `config clear-credential -p flow --cookie` to remove the saved header. An authentication or bootstrap error is not a zero balance. Keep the provider disabled until a successful live response has been verified.
+
 ```powershell
 codexbar usage --provider flow --source web --format json
 ```
