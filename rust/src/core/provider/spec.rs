@@ -863,8 +863,8 @@ pub(crate) static SPECS: [ProviderSpec; COUNT] = [
     .parse_aliases(&["google developer program"]),
     spec(P::Flow, "flow", "Google Flow", "#4285F4")
         .labels("Credits", "Balance")
-        .cookie("flow.google.com")
-        .dashboard("https://flow.google.com/")
+        .cookie("one.google.com")
+        .dashboard("https://one.google.com/ai/activity?utm_source=flow&hl=ja")
         .cookie_sources(&["manual", "off"])
         .balance_details(&["remaining"])
         .aliases(&["google-flow"])
