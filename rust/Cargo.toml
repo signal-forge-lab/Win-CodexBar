@@ -72,6 +72,7 @@ uuid = { version = "1", features = ["v4", "serde"] }
 
 # Regex (lite version for simple matching)
 regex-lite = "0.1"
+scraper = { version = "0.24", default-features = false }
 
 # Which - find executables in PATH
 which = "7"
